@@ -1,0 +1,22 @@
+{
+  "_capture": {
+    "capture_date": "not applicable (synthetic)",
+    "controller_version": "synthetic-example-200",
+    "device_mac": "02:00:00:00:00:31",
+    "site": "default",
+    "source": "GET /diag/s/default/device/<mac> -> last_inform",
+    "source_controller": "tracked synthetic multi-VLAN example"
+  },
+  "inform": {
+    "cfgversion": "6666666666666666",
+    "fw_caps": 2806578725,
+    "hostname": "FixtureSite-Aggregation-200",
+    "hw_caps": 8,
+    "ip": "192.0.2.31",
+    "mac": "02:00:00:00:00:31",
+    "model": "USL8A",
+    "model_display": "USW-Aggregation",
+    "version": "7.4.1.16850",
+    "x_authkey": "<scrubbed-secret>"
+  }
+}

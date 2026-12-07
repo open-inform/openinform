@@ -1,0 +1,15 @@
+{
+  "_capture": {
+    "capture_date": "2026-09-20",
+    "controller_version": "1.0.0+77acb32275f46e7b77b48232ad2c18281beabf1f (OpenInform phase-3 build, 198.51.100.20:8080)",
+    "device_mac": "24:5a:4c:10:0a:41",
+    "note": "Adoption handshake setparam: OpenInform's decrypted RESPONSE to the synthetic device's second default-key inform, after POST /api/devices/{mac}/adopt. Authkey minted by the server, scrubbed.",
+    "site": "default",
+    "source": "live response captured by tools/OpenInform.DeviceSim during the phase-5 E2E (synthetic device, no hardware)"
+  },
+  "response": {
+    "_type": "setparam",
+    "cfgversion": "ca98e2a42991946e",
+    "mgmt_cfg": "capability=notif,notif-assoc-stat\ncfgversion=ca98e2a42991946e\nstun_url=stun://198.51.100.20:3478\nauthkey=<scrubbed-authkey>\ninform_url=http://198.51.100.20:8080/inform\nuse_aes_gcm=true\nreport_crash=true\n"
+  }
+}

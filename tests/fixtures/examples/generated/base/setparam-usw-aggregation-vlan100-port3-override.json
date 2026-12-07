@@ -1,0 +1,13 @@
+{
+  "_capture": {
+    "capture_date": "not applicable (synthetic)",
+    "controller_version": "synthetic-example-1",
+    "device_mac": "02:00:00:00:00:01",
+    "note": "Synthetic VLAN and port-override configuration.",
+    "site": "default",
+    "source": "GET /diag/s/default/device/<mac> -> expected_system_cfg + mgmt",
+    "source_controller": "tracked synthetic example; no controller or hardware required"
+  },
+  "mgmt_cfg": "cfgversion=4444444444444444\nauthkey=<scrubbed-secret>\ninform_url=http://192.0.2.1:8080/inform\n",
+  "system_cfg": "# unifi\nunifi.version=synthetic-example-1\nunifi.anonymous_controller_id=<scrubbed-secret>\nunifi.key=<scrubbed-secret>\n# switch\nswitch.vlan.1.id=1\nswitch.vlan.2.id=100\nswitch.vlan.2.mode=tagged\nswitch.port.3.name=FixtureProfile\nradius.1.secret=<scrubbed-secret>\n# syslog\nsyslog.remote.ip=192.0.2.10\n"
+}

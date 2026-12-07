@@ -1,0 +1,26 @@
+{
+  "expected_system_cfg": [
+    "# unifi",
+    "unifi.version=synthetic-example-1",
+    "unifi.key=ExampleOnlyAuthKey",
+    "# wlans (radio)",
+    "radio.1.phyname=wifi0",
+    "radio.2.phyname=wifi1",
+    "radio.3.phyname=wifi2",
+    "aaa.6.ssid=ExampleSSID",
+    "aaa.6.wpa.psk=ExampleOnlyWifiSecret",
+    "aaa.6.iapp_key=ExampleOnlyAuthKey",
+    "wireless.6.ssid=ExampleSSID",
+    "mesh.psk=ExampleOnlyWifiSecret"
+  ],
+  "mgmt": [
+    "cfgversion=3333333333333333",
+    "authkey=ExampleOnlyAuthKey",
+    "inform_url=http://192.168.50.1:8080/inform"
+  ],
+  "db-device": {
+    "_id": "0123456789abcdef01234567",
+    "name": "ExampleCorp",
+    "guest_token": "ExampleOnlyGuestToken"
+  }
+}

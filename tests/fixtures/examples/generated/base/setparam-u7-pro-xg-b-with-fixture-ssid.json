@@ -1,0 +1,12 @@
+{
+  "_capture": {
+    "capture_date": "not applicable (synthetic)",
+    "controller_version": "synthetic-example-1",
+    "device_mac": "02:00:00:00:00:03",
+    "site": "default",
+    "source": "GET /diag/s/default/device/<mac> -> expected_system_cfg + mgmt",
+    "source_controller": "tracked synthetic example; no controller or hardware required"
+  },
+  "mgmt_cfg": "cfgversion=3333333333333333\nauthkey=<scrubbed-secret>\ninform_url=http://192.0.2.1:8080/inform\n",
+  "system_cfg": "# unifi\nunifi.version=synthetic-example-1\nunifi.key=<scrubbed-secret>\n# wlans (radio)\nradio.1.phyname=wifi0\nradio.2.phyname=wifi1\nradio.3.phyname=wifi2\naaa.6.ssid=FixtureSSID\naaa.6.wpa.psk=<scrubbed-secret>\naaa.6.iapp_key=<scrubbed-secret>\nwireless.6.ssid=FixtureSSID\nmesh.psk=<scrubbed-secret>\n"
+}

@@ -1,0 +1,23 @@
+{
+  "_capture": {
+    "capture_date": "not applicable (synthetic)",
+    "controller_version": "synthetic-example-1",
+    "device_mac": "02:00:00:00:00:02",
+    "site": "default",
+    "source": "inform request log - inform REQUEST payload",
+    "source_controller": "tracked synthetic example; no controller or hardware required"
+  },
+  "inform": {
+    "cfgversion": "2222222222222222",
+    "fw_caps": 2808806957,
+    "hostname": "FixtureSite-ProMax",
+    "hw_caps": 24,
+    "inform_url": "http://203.0.113.1:8080/inform",
+    "ip": "192.0.2.12",
+    "mac": "02:00:00:00:00:02",
+    "model": "USPM24",
+    "model_display": "USW-Pro-Max-24",
+    "version": "7.0.50.15613",
+    "x_authkey": "<scrubbed-secret>"
+  }
+}

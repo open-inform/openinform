@@ -1,0 +1,41 @@
+{
+  "_capture": {
+    "capture_date": "not applicable (synthetic)",
+    "controller_version": "synthetic-example-24",
+    "device_mac": "02:00:00:00:00:21",
+    "site": "default",
+    "source": "GET /diag/s/default/device/02:00:00:00:00:21",
+    "source_controller": "tracked synthetic diagnostics example"
+  },
+  "diagnostics": {
+    "expected_system_cfg": [
+      "# unifi",
+      "unifi.version=synthetic-example-24",
+      "unifi.key=<scrubbed-secret>",
+      "# switch",
+      "switch.vlan.tagged=",
+      "switch.vlan.untagged=1",
+      "switch.vlan.exclude=",
+      "switch.port.1.poe=auto",
+      "switch.port.9.name=Port 9",
+      "switch.port.10.name=Port 10"
+    ],
+    "last_inform": {
+      "cfgversion": "5555555555555555",
+      "fw_caps": 1090521088,
+      "hostname": "FixtureSite-Flex",
+      "hw_caps": 0,
+      "ip": "198.51.100.21",
+      "mac": "02:00:00:00:00:21",
+      "model": "USM25G8P",
+      "model_display": "USM25G8P",
+      "version": "2.1.8.971",
+      "x_authkey": "<scrubbed-secret>"
+    },
+    "mgmt": [
+      "cfgversion=5555555555555555",
+      "authkey=<scrubbed-secret>",
+      "inform_url=http://198.51.100.1:8080/inform"
+    ]
+  }
+}

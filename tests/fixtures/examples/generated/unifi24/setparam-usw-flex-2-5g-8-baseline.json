@@ -1,0 +1,13 @@
+{
+  "_capture": {
+    "capture_date": "not applicable (synthetic)",
+    "controller_version": "synthetic-example-24",
+    "device_mac": "02:00:00:00:00:21",
+    "note": "Synthetic ESP32-family baseline.",
+    "site": "default",
+    "source": "GET /diag/s/default/device/<mac> -> expected_system_cfg + mgmt",
+    "source_controller": "tracked synthetic diagnostics example"
+  },
+  "mgmt_cfg": "cfgversion=5555555555555555\nauthkey=<scrubbed-secret>\ninform_url=http://198.51.100.1:8080/inform\n",
+  "system_cfg": "# unifi\nunifi.version=synthetic-example-24\nunifi.key=<scrubbed-secret>\n# switch\nswitch.vlan.tagged=\nswitch.vlan.untagged=1\nswitch.vlan.exclude=\nswitch.port.1.poe=auto\nswitch.port.9.name=Port 9\nswitch.port.10.name=Port 10\n"
+}

@@ -1,0 +1,22 @@
+{
+  "_capture": {
+    "capture_date": "not applicable (synthetic)",
+    "controller_version": "synthetic-example-24",
+    "device_mac": "02:00:00:00:00:21",
+    "site": "default",
+    "source": "GET /diag/s/default/device/<mac> -> last_inform",
+    "source_controller": "tracked synthetic diagnostics example"
+  },
+  "inform": {
+    "cfgversion": "5555555555555555",
+    "fw_caps": 1090521088,
+    "hostname": "FixtureSite-Flex",
+    "hw_caps": 0,
+    "ip": "198.51.100.21",
+    "mac": "02:00:00:00:00:21",
+    "model": "USM25G8P",
+    "model_display": "USM25G8P",
+    "version": "2.1.8.971",
+    "x_authkey": "<scrubbed-secret>"
+  }
+}

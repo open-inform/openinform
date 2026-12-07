@@ -1,0 +1,48 @@
+{
+  "_capture": {
+    "capture_date": "not applicable (synthetic)",
+    "controller_version": "synthetic-example-200",
+    "device_mac": "02:00:00:00:00:31",
+    "site": "default",
+    "source": "GET /diag/s/default/device/02:00:00:00:00:31",
+    "source_controller": "tracked synthetic multi-VLAN example"
+  },
+  "diagnostics": {
+    "expected_system_cfg": [
+      "# unifi",
+      "unifi.version=synthetic-example-200",
+      "unifi.key=<scrubbed-secret>",
+      "# netconf",
+      "netconf.1.devname=eth0",
+      "netconf.1.ip=192.0.2.31",
+      "netconf.1.netmask=255.255.255.0",
+      "# route",
+      "route.1.gateway=192.0.2.1",
+      "# resolv",
+      "resolv.nameserver.1.ip=192.0.2.1",
+      "# switch",
+      "switch.vlan.1.id=1",
+      "switch.vlan.2.id=100",
+      "switch.port.3.pvid=100",
+      "switch.vlan.2.port.3.mode=untagged",
+      "radius.1.secret=<scrubbed-secret>"
+    ],
+    "last_inform": {
+      "cfgversion": "6666666666666666",
+      "fw_caps": 2806578725,
+      "hostname": "FixtureSite-Aggregation-200",
+      "hw_caps": 8,
+      "ip": "192.0.2.31",
+      "mac": "02:00:00:00:00:31",
+      "model": "USL8A",
+      "model_display": "USW-Aggregation",
+      "version": "7.4.1.16850",
+      "x_authkey": "<scrubbed-secret>"
+    },
+    "mgmt": [
+      "cfgversion=6666666666666666",
+      "authkey=<scrubbed-secret>",
+      "inform_url=http://192.0.2.1:8080/inform"
+    ]
+  }
+}

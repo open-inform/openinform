@@ -1,0 +1,12 @@
+{
+  "_capture": {
+    "capture_date": "not applicable (synthetic)",
+    "controller_version": "synthetic-example-1",
+    "device_mac": "02:00:00:00:00:02",
+    "site": "default",
+    "source": "GET /diag/s/default/device/<mac> -> expected_system_cfg + mgmt",
+    "source_controller": "tracked synthetic example; no controller or hardware required"
+  },
+  "mgmt_cfg": "cfgversion=2222222222222222\nauthkey=<scrubbed-secret>\nstun_url=stun://192.0.2.1:3478\n",
+  "system_cfg": "# unifi\nunifi.version=synthetic-example-1\nunifi.key=<scrubbed-secret>\n# users\nusers.1.name=admin\nusers.1.password=<scrubbed-password-hash>\n# switch\nswitch.vlan.1.id=1\nswitch.port.1.name=Port 1\nswitch.port.24.name=Port 24\nswitch.port.25.name=SFP+ 1\nswitch.port.26.name=SFP+ 2\n"
+}

@@ -1,0 +1,23 @@
+{
+  "_capture": {
+    "capture_date": "not applicable (synthetic)",
+    "controller_version": "synthetic-example-1",
+    "device_mac": "02:00:00:00:00:03",
+    "site": "default",
+    "source": "inform request log - inform REQUEST payload",
+    "source_controller": "tracked synthetic example; no controller or hardware required"
+  },
+  "inform": {
+    "cfgversion": "3333333333333333",
+    "fw_caps": 3892117183,
+    "hostname": "FixtureSite-AP",
+    "hw_caps": 53248,
+    "inform_url": "http://203.0.113.1:8080/inform",
+    "ip": "192.0.2.13",
+    "mac": "02:00:00:00:00:03",
+    "model": "U7PROXGB",
+    "model_display": "U7-Pro-XG-B",
+    "version": "8.0.23.16670",
+    "x_authkey": "<scrubbed-secret>"
+  }
+}

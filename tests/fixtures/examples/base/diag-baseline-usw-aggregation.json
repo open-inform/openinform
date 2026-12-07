@@ -1,0 +1,28 @@
+{
+  "expected_system_cfg": [
+    "# unifi",
+    "unifi.version=synthetic-example-1",
+    "unifi.anonymous_controller_id=00112233-4455-6677-8899-aabbccddeeff",
+    "unifi.anonymous_site_id=00112233-4455-6677-8899-aabbccddeeff",
+    "unifi.key=ExampleOnlyAuthKey",
+    "# users",
+    "users.1.name=ExampleAdmin",
+    "users.1.password=$6$synthetic-hash",
+    "# switch",
+    "switch.vlan.1.id=1",
+    "switch.vlan.1.mode=untagged",
+    "switch.wevent.key=ExampleOnlyAuthKey",
+    "# syslog",
+    "syslog.remote.ip=192.168.50.10"
+  ],
+  "mgmt": [
+    "cfgversion=1111111111111111",
+    "authkey=ExampleOnlyAuthKey",
+    "inform_url=http://192.168.50.1:8080/inform"
+  ],
+  "db-device": {
+    "_id": "0123456789abcdef01234567",
+    "name": "ExampleCorp",
+    "x_authkey": "ExampleOnlyAuthKey"
+  }
+}

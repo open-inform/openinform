@@ -1,0 +1,30 @@
+{
+  "_capture": {
+    "capture_date": "2026-09-20",
+    "controller_version": "1.0.0+77acb32275f46e7b77b48232ad2c18281beabf1f (OpenInform phase-3 build, 198.51.100.20:8080)",
+    "device_mac": "24:5a:4c:10:0a:41",
+    "site": "default",
+    "source": "synthetic inform REQUEST payload built by tools/OpenInform.DeviceSim (OpenInform.Core codec) and POSTed to the live phase-5 deployment; not a hardware capture"
+  },
+  "inform": {
+    "_encrypted": true,
+    "_authkey": "ba86f2bbe107c7c57eb5f2690775c712 (factory default)",
+    "_flags": 1,
+    "_protoheader": {
+      "magic": "0x54424E55",
+      "version": 1,
+      "dataversion": 1
+    },
+    "cfgversion": "1111111111111111",
+    "model": "USL8A",
+    "model_display": "USW-Aggregation",
+    "version": "6.5.59.14777",
+    "ip": "198.51.100.25",
+    "mac": "24:5a:4c:10:0a:41",
+    "netmask": "255.255.254.0",
+    "inform_url": "http://198.51.100.20:8080/inform",
+    "state": 1,
+    "uptime": 1234,
+    "hostname": "USW-Aggregation"
+  }
+}

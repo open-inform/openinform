@@ -1,0 +1,36 @@
+{
+  "_capture": {
+    "capture_date": "not applicable (synthetic)",
+    "controller_version": "synthetic-example-1",
+    "device_mac": "02:00:00:00:00:01",
+    "site": "default",
+    "source": "GET /diag/s/default/device/02:00:00:00:00:01",
+    "source_controller": "tracked synthetic example; no controller or hardware required"
+  },
+  "diagnostics": {
+    "db-device": {
+      "_id": "000000000000000000000001",
+      "mac": "02:00:00:00:00:01",
+      "name": "FixtureSite"
+    },
+    "expected_system_cfg": [
+      "# unifi",
+      "unifi.version=synthetic-example-1",
+      "unifi.anonymous_controller_id=<scrubbed-secret>",
+      "unifi.key=<scrubbed-secret>",
+      "# switch",
+      "switch.vlan.1.id=1",
+      "switch.vlan.2.id=100",
+      "switch.vlan.2.mode=tagged",
+      "switch.port.3.name=FixtureProfile",
+      "radius.1.secret=<scrubbed-secret>",
+      "# syslog",
+      "syslog.remote.ip=192.0.2.10"
+    ],
+    "mgmt": [
+      "cfgversion=4444444444444444",
+      "authkey=<scrubbed-secret>",
+      "inform_url=http://192.0.2.1:8080/inform"
+    ]
+  }
+}

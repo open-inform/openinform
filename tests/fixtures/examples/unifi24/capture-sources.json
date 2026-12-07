@@ -1,0 +1,41 @@
+{
+  "identifier_map": "../identifier-map.json",
+  "capture": {
+    "controller_version": "synthetic-example-24",
+    "capture_date": "not applicable (synthetic)",
+    "site": "default",
+    "source_controller": "tracked synthetic diagnostics example"
+  },
+  "scrub": {
+    "literals": ["ExampleOnlyWifiSecret"]
+  },
+  "devices": {
+    "usw-flex-2-5g-8": {
+      "mac": "00:11:22:33:44:21",
+      "stages": {
+        "baseline": "diag-24-usw-flex-2-5g-8.json"
+      }
+    }
+  },
+  "jobs": [
+    {
+      "type": "setparam",
+      "device": "usw-flex-2-5g-8",
+      "stage": "baseline",
+      "output": "setparam-usw-flex-2-5g-8-baseline.json",
+      "note": "Synthetic ESP32-family baseline."
+    },
+    {
+      "type": "inform",
+      "device": "usw-flex-2-5g-8",
+      "stage": "baseline",
+      "output": "inform-usw-flex-2-5g-8.json"
+    },
+    {
+      "type": "diagnostics",
+      "device": "usw-flex-2-5g-8",
+      "stage": "baseline",
+      "output": "diagnostics-usw-flex-2-5g-8.json"
+    }
+  ]
+}

@@ -1,0 +1,43 @@
+name: Bug report
+description: Report incorrect OpenInform behavior.
+title: "[Bug]: "
+labels: [bug, needs-triage]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not include API keys, device authentication keys, tokens, passwords,
+        customer data, private network identifiers, or unsanitized captures.
+        Use a private security advisory for vulnerabilities.
+  - type: textarea
+    id: observed
+    attributes:
+      label: What happened?
+      description: Describe the observed behavior and what you expected instead.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: OpenInform version or commit
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reproduction steps
+      description: Provide the smallest reproducible sequence, configuration, or test.
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Operating system, .NET version, database, device model, and firmware.
+  - type: checkboxes
+    id: sanitized
+    attributes:
+      label: Information check
+      options:
+        - label: I removed credentials and private identifiers from this report.
+          required: true

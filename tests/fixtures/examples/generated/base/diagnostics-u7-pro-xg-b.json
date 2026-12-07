@@ -1,0 +1,36 @@
+{
+  "_capture": {
+    "capture_date": "not applicable (synthetic)",
+    "controller_version": "synthetic-example-1",
+    "device_mac": "02:00:00:00:00:03",
+    "site": "default",
+    "source": "GET /diag/s/default/device/02:00:00:00:00:03",
+    "source_controller": "tracked synthetic example; no controller or hardware required"
+  },
+  "diagnostics": {
+    "db-device": {
+      "_id": "000000000000000000000001",
+      "guest_token": "<scrubbed-secret>",
+      "name": "FixtureSite"
+    },
+    "expected_system_cfg": [
+      "# unifi",
+      "unifi.version=synthetic-example-1",
+      "unifi.key=<scrubbed-secret>",
+      "# wlans (radio)",
+      "radio.1.phyname=wifi0",
+      "radio.2.phyname=wifi1",
+      "radio.3.phyname=wifi2",
+      "aaa.6.ssid=FixtureSSID",
+      "aaa.6.wpa.psk=<scrubbed-secret>",
+      "aaa.6.iapp_key=<scrubbed-secret>",
+      "wireless.6.ssid=FixtureSSID",
+      "mesh.psk=<scrubbed-secret>"
+    ],
+    "mgmt": [
+      "cfgversion=3333333333333333",
+      "authkey=<scrubbed-secret>",
+      "inform_url=http://192.0.2.1:8080/inform"
+    ]
+  }
+}

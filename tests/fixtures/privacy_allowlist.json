@@ -1,0 +1,48 @@
+{
+  "denied_token_sha256": [
+    "ce615f8cdd7011227200fb8e0f7641bf4bfeb99a06177e28391c22c122ae52c3",
+    "d35c4f71e7fb435dacb3a6b6a7a2f9542da97481a6e125cce0bf0f174b8d2f83",
+    "1f643cb92c1de5f02460869bc35e6464a0c3b2075b43b286817e1b27028d9bce",
+    "fbeb5f5611cc0dd749db754705a729c4aa9bbcc85ed0f1d8116e684455efb3e9",
+    "e0db0cf189016fb92d8c4816504c972543b6494de7646a1e7b4044cfcc3da527",
+    "458b02bddcd7daa58388d2b0d4c97e2e741122d6e8aef049e9bfd3e201494460",
+    "9491fcb0eed169e51e8c880e09af6327ffef3acc4e55a36f46aa6d1cd68f6b43",
+    "3da965c475efd544b3787e8183c6e2b338c943ad52be17edf2acae8573c6a2f4"
+  ],
+  "ipv4": [
+    {
+      "values": ["8.8.8.8/32", "8.8.4.4/32", "1.1.1.1/32"],
+      "reason": "Public DNS resolvers used in protocol and configuration examples."
+    },
+    {
+      "values": ["192.168.0.0/16", "172.16.0.0/12", "198.18.0.0/15"],
+      "paths": [
+        "tests/fixtures/examples/base/*",
+        "tests/fixtures/examples/unifi24/*",
+        "tests/fixtures/examples/unifi200/*",
+        "tests/fixtures/examples/identifier-map.json",
+        "tests/fixtures/README.md"
+      ],
+      "reason": "Deliberately synthetic raw example inputs; generated outputs have no RFC1918 allowance."
+    }
+  ],
+  "ipv6": [],
+  "mac": [
+    {
+      "pattern": "^[0-9a-f]{6}10[0-9a-f]{4}$",
+      "paths": ["tests/fixtures/*.json"],
+      "reason": "Previously reviewed golden-fixture pseudonyms have 10 as their fourth octet."
+    },
+    {
+      "pattern": "^[0-9a-f]{12}$",
+      "paths": [
+        "tests/fixtures/examples/base/*",
+        "tests/fixtures/examples/unifi24/*",
+        "tests/fixtures/examples/unifi200/*",
+        "tests/fixtures/examples/identifier-map.json",
+        "tests/fixtures/README.md"
+      ],
+      "reason": "Deliberately synthetic raw example inputs and their reviewed public mapping."
+    }
+  ]
+}

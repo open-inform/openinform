@@ -1,0 +1,190 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using OpenInform.Core.Adoption;
+using OpenInform.Data;
+using OpenInform.Data.Entities;
+using OpenInform.Server.Configuration;
+using OpenInform.Server.Services;
+using OpenInform.Unifi;
+
+namespace OpenInform.Server.Endpoints;
+
+/// <summary>
+/// The co-located UniFi neighbor controller (docs/neighbor-migration.md):
+/// a read-only shadow of its device list plus the per-device OpenInform
+/// adoption seed. The repoint uses the neighbor session API when credentials
+/// are configured and otherwise returns manual instructions. Disabled unless
+/// UnifiNeighbor:Enabled.
+/// </summary>
+public static class UnifiNeighborEndpoints
+{
+    public static void MapUnifiNeighborEndpoints(this IEndpointRouteBuilder app)
+    {
+        var group = app.MapGroup("/api/unifi-neighbor");
+        group.MapGet("/status", GetStatusAsync);
+        group.MapGet("/devices", ListDevicesAsync);
+        group.MapPost("/devices/{mac}/move", MoveDeviceAsync);
+    }
+
+    /// <summary>Enabled state plus the neighbor inform URL ("move to UniFi" target), for the GUI.</summary>
+    private static Task<IResult> GetStatusAsync(
+        IOptions<UnifiNeighborOptions> neighborOptions,
+        IOptions<OpenInformOptions> options,
+        CancellationToken ct)
+    {
+        var enabled = neighborOptions.Value.Enabled;
+        return Task.FromResult<IResult>(Results.Ok(new
+        {
+            enabled,
+            informUrl = enabled ? ResolveNeighborInformUrl(neighborOptions.Value, options.Value) : null,
+        }));
+    }
+
+    /// <summary>The neighbor's inform URL: configured, or ours with the port swapped to the unifi extras' 8080.</summary>
+    internal static string? ResolveNeighborInformUrl(UnifiNeighborOptions neighbor, OpenInformOptions options)
+    {
+        if (neighbor.InformUrl is not null)
+            return neighbor.InformUrl;
+        if (options.InformUrl is not null && Uri.TryCreate(options.InformUrl, UriKind.Absolute, out var uri))
+            return new UriBuilder(uri) { Port = 8080 }.Uri.ToString();
+        return null;
+    }
+
+    /// <summary>Sanitized device view: x_authkey never leaves the server.</summary>
+    public sealed record NeighborDeviceSummary(
+        string Mac, string? Name, string? Model, string? ModelDisplay, string? Ip,
+        string? FirmwareVersion, bool Adopted, DateTime? LastSeen, string? InformUrl);
+
+    private static async Task<IResult> ListDevicesAsync(
+        IOptions<UnifiNeighborOptions> neighborOptions,
+        IUnifiNeighborDb neighbor,
+        CancellationToken ct)
+    {
+        if (!neighborOptions.Value.Enabled)
+            return Results.Json(new { error = "UniFi neighbor integration is disabled (UnifiNeighbor:Enabled)" }, statusCode: 503);
+
+        var devices = await neighbor.ListDevicesAsync(ct);
+        return Results.Ok(devices.Select(d => new NeighborDeviceSummary(
+            d.Mac, d.Name, d.Model, d.ModelDisplay, d.Ip, d.FirmwareVersion, d.Adopted, d.LastSeen, d.InformUrl)));
+    }
+
+    private static async Task<IResult> MoveDeviceAsync(
+        string mac,
+        IOptions<UnifiNeighborOptions> neighborOptions,
+        IOptions<OpenInformOptions> options,
+        IUnifiNeighborDb neighbor,
+        IUnifiControllerApi controllerApi,
+        OpenInformDbContext db,
+        ILoggerFactory loggerFactory,
+        CancellationToken ct)
+    {
+        var logger = loggerFactory.CreateLogger("OpenInform.UnifiNeighbor");
+        if (!neighborOptions.Value.Enabled)
+            return Results.Json(new { error = "UniFi neighbor integration is disabled (UnifiNeighbor:Enabled)" }, statusCode: 503);
+        if (!MacAddress.TryNormalize(mac, out var normalized))
+            return Results.BadRequest(new { error = "Invalid MAC address" });
+
+        var theirs = await neighbor.FindByMacAsync(ToColonMac(normalized), ct);
+        if (theirs is null)
+            return Results.NotFound(new { error = "Device not found on the UniFi controller" });
+        if (!theirs.Adopted || theirs.AuthkeyHex is null)
+            return Results.Conflict(new { error = "Device is not adopted on the UniFi side (no authkey to import)" });
+        if (await db.Devices.AnyAsync(d => d.MAC == normalized, ct))
+            return Results.Conflict(new { error = "Device is already known to this controller" });
+
+        // Key-import seed (proven manually 2026-09-21): the device keeps its
+        // current authkey - it is NOT rotated on move-in. Its arrival on our
+        // inform URL completes the adoption by key match (the state machine
+        // treats "informing with the stored key while ADOPTING" as done), so
+        // no Adopt click and no adoption setparam are needed after the
+        // repoint. CfgVersion is seeded from the UniFi side so the arrival
+        // inform matches and no spurious resync setparam fires.
+        var site = await DefaultSite.GetOrCreateAsync(db, ct);
+        db.Devices.Add(new Device
+        {
+            MAC = normalized,
+            Site = site,
+            State = DeviceState.Pending,
+            AuthkeyHex = theirs.AuthkeyHex,
+            CfgVersion = theirs.CfgVersion,
+            Model = theirs.Model,
+            ModelDisplay = theirs.ModelDisplay,
+            FirmwareVersion = theirs.FirmwareVersion,
+            IpAddress = theirs.Ip,
+            Name = theirs.Name,
+        });
+        await db.SaveChangesAsync(ct);
+        logger.LogInformation("dev[{Mac}] move-in seeded from UniFi neighbor (key-import)", normalized);
+
+        // Auto-repoint when admin credentials are configured: devmgr
+        // "migrate" on the UniFi side makes the device inform us directly
+        // (API-proven 2026-09-24), no UniFi UI step. The migrate URL targets
+        // the inform_ip the device already reaches this box on - per-island
+        // correct on multi-homed boxes. A repoint failure does not fail the
+        // move: the manual UI step remains as the fallback.
+        var neighborOpts = neighborOptions.Value;
+        var repointUrl = ResolveRepointUrl(theirs, options.Value);
+        var credsConfigured = !string.IsNullOrEmpty(neighborOpts.AdminUser)
+                              && !string.IsNullOrEmpty(neighborOpts.AdminPassword);
+        string? repointError = null;
+        if (credsConfigured && repointUrl is not null)
+        {
+            try
+            {
+                await controllerApi.RepointDeviceAsync(neighborOpts.Site, ToColonMac(normalized), repointUrl, ct);
+                logger.LogInformation("dev[{Mac}] repointed at {InformUrl} via devmgr migrate", normalized, repointUrl);
+            }
+            catch (Exception ex)
+            {
+                repointError = ex.Message;
+                logger.LogWarning("dev[{Mac}] auto-repoint failed: {Error}", normalized, ex.Message);
+            }
+        }
+        var repointed = repointError is null && credsConfigured && repointUrl is not null;
+
+        var (host, port) = ParseHostPort(options.Value.InformUrl);
+        return Results.Accepted(value: new
+        {
+            mac = normalized,
+            state = nameof(DeviceState.Pending),
+            repoint = new
+            {
+                attempted = credsConfigured && repointUrl is not null,
+                succeeded = repointed,
+                url = repointUrl,
+                error = repointError,
+            },
+            instructions = repointed
+                ? "The UniFi controller has been told to send the device here. It will arrive " +
+                  "within a minute or two and be adopted automatically; its UniFi record can " +
+                  "then be forgotten there."
+                : $"In the UniFi UI: open the device, Settings > Override Inform Host, " +
+                  $"set host {host ?? "<this-controller>"} and port {port}. The device will inform this controller " +
+                  $"and be adopted automatically; its UniFi record can then be forgotten there.",
+        });
+    }
+
+    /// <summary>
+    /// The inform URL the device should be migrated to: the inform_ip it
+    /// already reaches this box on (per-island correct), our configured
+    /// inform URL's host otherwise; port always ours.
+    /// </summary>
+    internal static string? ResolveRepointUrl(UnifiNeighborDevice theirs, OpenInformOptions options)
+    {
+        var (_, port) = ParseHostPort(options.InformUrl);
+        if (theirs.InformIp is not null)
+            return $"http://{theirs.InformIp}:{port}/inform";
+        var (host, _) = ParseHostPort(options.InformUrl);
+        return host is null ? null : $"http://{host}:{port}/inform";
+    }
+
+    private static string ToColonMac(string normalized) =>
+        string.Join(':', Enumerable.Range(0, 6).Select(i => normalized.Substring(i * 2, 2)));
+
+    private static (string? Host, int Port) ParseHostPort(string? informUrl)
+    {
+        if (informUrl is not null && Uri.TryCreate(informUrl, UriKind.Absolute, out var uri))
+            return (uri.Host, uri.Port);
+        return (null, 8081);
+    }
+}

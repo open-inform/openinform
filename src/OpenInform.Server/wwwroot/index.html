@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenInform Controller</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>OpenInform Controller</h1>
+  <span id="server-status" class="muted">connecting...</span>
+  <label class="toggle" title="Adopt factory-default devices on first inform, without the Adopt click">
+    <input type="checkbox" id="autoadopt"> Auto-adopt new devices
+  </label>
+  <button id="help-models" class="help" title="Supported devices">?</button>
+</header>
+
+<main>
+  <section>
+    <h2>Devices</h2>
+    <table id="devices">
+      <thead>
+        <tr>
+          <th>MAC</th><th>Name</th><th>Model</th><th>Firmware</th><th>IP</th>
+          <th>State</th><th>Last inform</th><th>Upgrade</th><th>Actions</th>
+        </tr>
+      </thead>
+      <tbody id="devices-body">
+        <tr><td colspan="9" class="muted">loading...</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section id="neighbor-section" hidden>
+    <h2>UniFi controller on this box</h2>
+    <p class="muted">Devices the co-located UniFi application manages (read-only view of its database).
+      "Move here" imports the device key; you then repoint the device once in the UniFi UI (instructions shown after the click).</p>
+    <table id="neighbor">
+      <thead>
+        <tr>
+          <th>MAC</th><th>Name</th><th>Model</th><th>Firmware</th><th>IP</th>
+          <th>Adopted</th><th>Last seen</th><th>Actions</th>
+        </tr>
+      </thead>
+      <tbody id="neighbor-body">
+        <tr><td colspan="8" class="muted">loading...</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2>Firmware store</h2>
+    <table id="images">
+      <thead>
+        <tr><th>Platform</th><th>Models</th><th>Version</th><th>File</th><th>Present</th></tr>
+      </thead>
+      <tbody id="images-body">
+        <tr><td colspan="5" class="muted">loading...</td></tr>
+      </tbody>
+    </table>
+  </section>
+</main>
+
+<dialog id="auth-dialog">
+  <form id="auth-form">
+    <h3>Admin sign in</h3>
+    <p class="muted">Enter the controller's admin API key. It is kept only for this browser tab's session.</p>
+    <label for="admin-key">Admin API key</label>
+    <input type="password" id="admin-key" class="dialog-field" autocomplete="off" spellcheck="false" required>
+    <p id="auth-error" class="error" role="alert"></p>
+    <div class="dialog-buttons">
+      <button type="submit">Connect</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="config-dialog">
+  <h3 id="config-title">Device config</h3>
+  <p class="muted">Generated fresh from the current site intent - this is what a re-provision would push.
+    You can edit it, but an edited text is pushed once, verbatim, and NOT stored:
+    the next re-provision regenerates from intent. A bad line can take a switch offline.</p>
+  <textarea id="cfg-system" spellcheck="false"></textarea>
+  <div id="cfg-switchport-wrap" hidden>
+    <h4>switchport section (per-port VLANs)</h4>
+    <textarea id="cfg-switchport" spellcheck="false" rows="6"></textarea>
+  </div>
+  <div class="dialog-buttons">
+    <button id="cfg-push">Push once</button>
+    <button onclick="document.getElementById('config-dialog').close()">Close</button>
+  </div>
+</dialog>
+
+<dialog id="models-dialog">
+  <h3>Supported devices</h3>
+  <p class="muted">Models with a captured config profile. Any UniFi switch or AP can still be adopted
+    (inform, firmware upgrade, naming), but it gets no config push until a profile is captured for its model.</p>
+  <table id="models">
+    <thead>
+      <tr><th>Model</th><th>Reports as</th><th>Type</th><th>Ports</th><th>Radios</th></tr>
+    </thead>
+    <tbody id="models-body">
+      <tr><td colspan="5" class="muted">loading...</td></tr>
+    </tbody>
+  </table>
+  <div class="dialog-buttons">
+    <button onclick="document.getElementById('models-dialog').close()">Close</button>
+  </div>
+</dialog>
+
+<footer class="muted">auto-refresh every 5 s |
+  <a href="https://github.com/open-inform/openinform">Source</a> |
+  <a href="https://www.gnu.org/licenses/agpl-3.0.html">AGPL-3.0-only</a>; provided without warranty.</footer>
+<script src="app.js"></script>
+</body>
+</html>

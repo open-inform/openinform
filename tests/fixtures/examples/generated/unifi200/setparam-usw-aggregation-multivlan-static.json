@@ -1,0 +1,13 @@
+{
+  "_capture": {
+    "capture_date": "not applicable (synthetic)",
+    "controller_version": "synthetic-example-200",
+    "device_mac": "02:00:00:00:00:31",
+    "note": "Synthetic multi-VLAN and static-management configuration.",
+    "site": "default",
+    "source": "GET /diag/s/default/device/<mac> -> expected_system_cfg + mgmt",
+    "source_controller": "tracked synthetic multi-VLAN example"
+  },
+  "mgmt_cfg": "cfgversion=6666666666666666\nauthkey=<scrubbed-secret>\ninform_url=http://192.0.2.1:8080/inform\n",
+  "system_cfg": "# unifi\nunifi.version=synthetic-example-200\nunifi.key=<scrubbed-secret>\n# netconf\nnetconf.1.devname=eth0\nnetconf.1.ip=192.0.2.31\nnetconf.1.netmask=255.255.255.0\n# route\nroute.1.gateway=192.0.2.1\n# resolv\nresolv.nameserver.1.ip=192.0.2.1\n# switch\nswitch.vlan.1.id=1\nswitch.vlan.2.id=100\nswitch.port.3.pvid=100\nswitch.vlan.2.port.3.mode=untagged\nradius.1.secret=<scrubbed-secret>\n"
+}

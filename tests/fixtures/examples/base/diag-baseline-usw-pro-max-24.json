@@ -1,0 +1,24 @@
+{
+  "expected_system_cfg": [
+    "# unifi",
+    "unifi.version=synthetic-example-1",
+    "unifi.key=ExampleOnlyAuthKey",
+    "# users",
+    "users.1.name=ExampleAdmin",
+    "users.1.password=$6$synthetic-hash",
+    "# switch",
+    "switch.vlan.1.id=1",
+    "switch.port.1.name=Port 1",
+    "switch.port.24.name=Port 24",
+    "switch.port.25.name=SFP+ 1",
+    "switch.port.26.name=SFP+ 2"
+  ],
+  "mgmt": [
+    "cfgversion=2222222222222222",
+    "authkey=ExampleOnlyAuthKey",
+    "stun_url=stun://192.168.50.1:3478"
+  ],
+  "last_system_cfg": [
+    "unifi.key=**dynamic-hidden**"
+  ]
+}

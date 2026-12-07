@@ -1,0 +1,175 @@
+namespace OpenInform.Core.Config;
+
+/// <summary>
+/// Per-model constants needed to render system_cfg. Every value here is
+/// captured from the live-controller fixtures under tests/fixtures/
+/// (docs/protocol/11-system-cfg.md), not derived from hardware specs:
+/// devices without a fixture have no profile. Line sets that vary per radio
+/// (blklst/acsdfs/freq) are captured per-radio.
+/// </summary>
+public enum DeviceModelKind
+{
+    /// <summary>fastapply switch: port VLANs via a separate switchport section (ProvisionModes.Fastapply).</summary>
+    SwitchFastapply,
+
+    /// <summary>Older switch generations embed everything in system_cfg; no capture exists yet.</summary>
+    SwitchLegacy,
+
+    /// <summary>madwifi-driver access point (aaa.N + wireless.N per VAP).</summary>
+    AccessPoint,
+}
+
+public sealed record SwitchPortProfile(int Idx, string Name)
+{
+    /// <summary>Captured only on ESP32-family switches (USM25G8P): poe=auto per PoE port.</summary>
+    public bool Poe { get; init; }
+}
+
+public sealed record RadioProfile(
+    int Idx,
+    string PhyName,
+    string DevName,
+    int AntennaGain,
+    string IeeeMode,
+    string Band)
+{
+    /// <summary>Captured only on the 2.4 GHz radio of U7-Pro-XG (radio.1.blklst).</summary>
+    public string? Blklst { get; init; }
+
+    /// <summary>Captured only on the 5 GHz radio of U7-Pro-XG (radio.2.acsdfs=disabled).</summary>
+    public bool AcsDfs { get; init; }
+
+    /// <summary>Captured only on the 6 GHz radio of U7-Pro-XG (radio.3.freq=0).</summary>
+    public bool EmitFreqZero { get; init; }
+}
+
+public sealed record DeviceModelProfile(
+    string Model,
+    DeviceModelKind Kind,
+    string? CountryCode,
+    IReadOnlyList<SwitchPortProfile> Ports,
+    IReadOnlyList<RadioProfile> Radios,
+    bool Etherlight,
+    bool Rps,
+    bool Lcm,
+    bool SwitchAclComment,
+    string SshIfname,
+    string UplinkIfname)
+{
+    /// <summary>
+    /// ESP32-family switches (captured USW-Flex-2.5G-8/USM25G8P) get a sparser
+    /// system_cfg: no analytics/dot1x/dhcp_snoop/lldpmed/port-security/sshd
+    /// lines, and the legacy switch.vlan.tagged/untagged/exclude triple in
+    /// place of the switch.vlan.N database.
+    /// </summary>
+    public bool Esp32Classic { get; init; }
+
+    /// <summary>
+    /// Catalog of captured models. Unknown models return null; the provision
+    /// flow logs and skips them rather than inventing a line set.
+    /// </summary>
+    public static DeviceModelProfile? ForModel(string? model) =>
+        model is null ? null : Catalog.GetValueOrDefault(model);
+
+    /// <summary>Every catalog entry (key = model string a device may report), for the supported-models API.</summary>
+    public static IReadOnlyDictionary<string, DeviceModelProfile> KnownModels => Catalog;
+
+    private static readonly Dictionary<string, DeviceModelProfile> Catalog = new(StringComparer.OrdinalIgnoreCase)
+    {
+        // Captured: inform-usw-aggregation.json / setparam-usw-aggregation-baseline.json.
+        ["USW-Aggregation"] = new DeviceModelProfile(
+            "USW-Aggregation",
+            DeviceModelKind.SwitchFastapply,
+            CountryCode: null,
+            Ports: Enumerable.Range(1, 8).Select(i => new SwitchPortProfile(i, $"SFP+ {i}")).ToList(),
+            Radios: [],
+            Etherlight: false,
+            Rps: false,
+            Lcm: true,
+            SwitchAclComment: false,
+            SshIfname: "eth0",
+            UplinkIfname: "eth0"),
+
+        // Captured: inform-usw-pro-max-24.json / setparam-usw-pro-max-24-baseline.json.
+        ["USW-Pro-Max-24"] = new DeviceModelProfile(
+            "USW-Pro-Max-24",
+            DeviceModelKind.SwitchFastapply,
+            CountryCode: null,
+            Ports: Enumerable.Range(1, 24).Select(i => new SwitchPortProfile(i, $"Port {i}"))
+                .Concat([new SwitchPortProfile(25, "SFP+ 1"), new SwitchPortProfile(26, "SFP+ 2")]).ToList(),
+            Radios: [],
+            Etherlight: true,
+            Rps: true,
+            Lcm: true,
+            SwitchAclComment: true,
+            SshIfname: "eth0",
+            UplinkIfname: "eth0"),
+
+        // Captured: inform-u7-pro-xg-b.json / setparam-u7-pro-xg-b-with-fixture-ssid.json.
+        ["U7-Pro-XG"] = U7ProXG,
+        // The captured device reports model_display "U7-Pro-XG-B" in its informs.
+        ["U7-Pro-XG-B"] = U7ProXG,
+
+        // Captured: inform-usw-flex-2-5g-8.json / setparam-usw-flex-2-5g-8-baseline.json.
+        ["USM25G8P"] = UswFlex25G8P,
+        // Captured: inform-usm25g8-nonp.json / setparam-usm25g8-nonp-baseline.json.
+        // Same 10-port layout as the P variant but no PoE hardware; the real
+        // controller pushes no poe lines to it. Do NOT alias the P profile:
+        // pushing switch.port.N.poe to this model is what sent the test unit
+        // dark (2026-09-21, cause not proven but the only structural delta).
+        ["USM25G8"] = UswFlex25G8,
+    };
+
+    private static DeviceModelProfile UswFlex25G8P => new(
+        "USM25G8P",
+        DeviceModelKind.SwitchFastapply,
+        CountryCode: null,
+        Ports: Enumerable.Range(1, 10).Select(i => new SwitchPortProfile(i, $"Port {i}") { Poe = i <= 8 }).ToList(),
+        Radios: [],
+        Etherlight: false,
+        Rps: false,
+        Lcm: false,
+        SwitchAclComment: false,
+        SshIfname: "eth0",
+        UplinkIfname: "eth0")
+    {
+        Esp32Classic = true,
+    };
+
+    private static DeviceModelProfile UswFlex25G8 => new(
+        "USM25G8",
+        DeviceModelKind.SwitchFastapply,
+        CountryCode: null,
+        Ports: Enumerable.Range(1, 10).Select(i => new SwitchPortProfile(i, $"Port {i}")).ToList(),
+        Radios: [],
+        Etherlight: false,
+        Rps: false,
+        Lcm: false,
+        SwitchAclComment: false,
+        SshIfname: "eth0",
+        UplinkIfname: "eth0")
+    {
+        Esp32Classic = true,
+    };
+
+    // Property, not a field: the catalog initializer above references it,
+    // and a static field declared after the catalog would still be null at
+    // catalog init time.
+    private static DeviceModelProfile U7ProXG => new(
+        "U7-Pro-XG",
+        DeviceModelKind.AccessPoint,
+        CountryCode: "702",
+        Ports: [new SwitchPortProfile(1, "Port 1")],
+        Radios:
+        [
+            new RadioProfile(1, "wifi0", "ath0", 4, "11nght20", "2g") { Blklst = "12,2,13,3,14,4,5,7,8,9,10" },
+            new RadioProfile(2, "wifi1", "ath1", 6, "11naht40", "5g") { AcsDfs = true },
+            new RadioProfile(3, "wifi2", "ath3", 6, "11naht160", "6g") { EmitFreqZero = true },
+        ],
+        Etherlight: false,
+        Rps: false,
+        Lcm: false,
+        SwitchAclComment: false,
+        SshIfname: "br0",
+        UplinkIfname: "br0");
+}

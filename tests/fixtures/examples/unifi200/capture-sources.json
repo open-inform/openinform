@@ -1,0 +1,41 @@
+{
+  "identifier_map": "../identifier-map.json",
+  "capture": {
+    "controller_version": "synthetic-example-200",
+    "capture_date": "not applicable (synthetic)",
+    "site": "default",
+    "source_controller": "tracked synthetic multi-VLAN example"
+  },
+  "scrub": {
+    "literals": ["ExampleOnlyRadiusSecret"]
+  },
+  "devices": {
+    "usw-aggregation": {
+      "mac": "00:11:22:33:44:31",
+      "stages": {
+        "multivlan": "diag-200-usw-aggregation.json"
+      }
+    }
+  },
+  "jobs": [
+    {
+      "type": "setparam",
+      "device": "usw-aggregation",
+      "stage": "multivlan",
+      "output": "setparam-usw-aggregation-multivlan-static.json",
+      "note": "Synthetic multi-VLAN and static-management configuration."
+    },
+    {
+      "type": "inform",
+      "device": "usw-aggregation",
+      "stage": "multivlan",
+      "output": "inform-usw-aggregation-fw741.json"
+    },
+    {
+      "type": "diagnostics",
+      "device": "usw-aggregation",
+      "stage": "multivlan",
+      "output": "diagnostics-usw-aggregation-200.json"
+    }
+  ]
+}

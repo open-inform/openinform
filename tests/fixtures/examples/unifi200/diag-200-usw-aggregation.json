@@ -1,0 +1,38 @@
+{
+  "expected_system_cfg": [
+    "# unifi",
+    "unifi.version=synthetic-example-200",
+    "unifi.key=ExampleOnlyAuthKey",
+    "# netconf",
+    "netconf.1.devname=eth0",
+    "netconf.1.ip=192.168.50.31",
+    "netconf.1.netmask=255.255.255.0",
+    "# route",
+    "route.1.gateway=192.168.50.1",
+    "# resolv",
+    "resolv.nameserver.1.ip=192.168.50.1",
+    "# switch",
+    "switch.vlan.1.id=1",
+    "switch.vlan.2.id=100",
+    "switch.port.3.pvid=100",
+    "switch.vlan.2.port.3.mode=untagged",
+    "radius.1.secret=ExampleOnlyRadiusSecret"
+  ],
+  "mgmt": [
+    "cfgversion=6666666666666666",
+    "authkey=ExampleOnlyAuthKey",
+    "inform_url=http://192.168.50.1:8080/inform"
+  ],
+  "last_inform": {
+    "cfgversion": "6666666666666666",
+    "model": "USL8A",
+    "model_display": "USW-Aggregation",
+    "version": "7.4.1.16850",
+    "fw_caps": 2806578725,
+    "hw_caps": 8,
+    "mac": "00:11:22:33:44:31",
+    "ip": "192.168.50.31",
+    "hostname": "ExampleCorp-Aggregation-200",
+    "x_authkey": "ExampleOnlyAuthKey"
+  }
+}

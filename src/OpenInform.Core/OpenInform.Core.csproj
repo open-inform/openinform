@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <PackageLicenseExpression>AGPL-3.0-only</PackageLicenseExpression>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- 16-byte GCM nonce (the inform header IV): BCL AesGcm takes only
+         12-byte nonces; BouncyCastle's GcmBlockCipher takes any size. -->
+    <PackageReference Include="BouncyCastle.Cryptography" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The provision config builder renders straight from the DB entities. -->
+    <ProjectReference Include="..\OpenInform.Data\OpenInform.Data.csproj" />
+  </ItemGroup>
+
+</Project>

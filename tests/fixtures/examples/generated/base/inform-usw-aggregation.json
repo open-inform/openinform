@@ -1,0 +1,23 @@
+{
+  "_capture": {
+    "capture_date": "not applicable (synthetic)",
+    "controller_version": "synthetic-example-1",
+    "device_mac": "02:00:00:00:00:01",
+    "site": "default",
+    "source": "inform request log - inform REQUEST payload",
+    "source_controller": "tracked synthetic example; no controller or hardware required"
+  },
+  "inform": {
+    "cfgversion": "1111111111111111",
+    "fw_caps": 2806709797,
+    "hostname": "FixtureSite-Aggregation",
+    "hw_caps": 8,
+    "inform_url": "http://203.0.113.1:8080/inform",
+    "ip": "192.0.2.11",
+    "mac": "02:00:00:00:00:01",
+    "model": "USL8A",
+    "model_display": "USW-Aggregation",
+    "version": "6.5.59.14777",
+    "x_authkey": "<scrubbed-secret>"
+  }
+}

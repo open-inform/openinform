@@ -1,0 +1,94 @@
+{
+  "identifier_map": "../identifier-map.json",
+  "capture": {
+    "controller_version": "synthetic-example-1",
+    "capture_date": "not applicable (synthetic)",
+    "site": "default",
+    "source_controller": "tracked synthetic example; no controller or hardware required"
+  },
+  "scrub": {
+    "literals": ["ExampleOnlyWifiSecret", "ExampleOnlyRadiusSecret"]
+  },
+  "devices": {
+    "usw-aggregation": {
+      "mac": "00:11:22:33:44:01",
+      "inform_log": "inform-baseline.txt",
+      "stages": {
+        "baseline": "diag-baseline-usw-aggregation.json",
+        "override": "diag-override-usw-aggregation.json"
+      }
+    },
+    "usw-pro-max-24": {
+      "mac": "00:11:22:33:44:02",
+      "inform_log": "inform-baseline.txt",
+      "stages": {
+        "baseline": "diag-baseline-usw-pro-max-24.json"
+      }
+    },
+    "u7-pro-xg-b": {
+      "mac": "00:11:22:33:44:03",
+      "inform_log": "inform-baseline.txt",
+      "stages": {
+        "ssid": "diag-ssid-u7-pro-xg-b.json"
+      }
+    }
+  },
+  "jobs": [
+    {
+      "type": "setparam",
+      "device": "usw-aggregation",
+      "stage": "baseline",
+      "output": "setparam-usw-aggregation-baseline.json",
+      "note": "Synthetic baseline switch configuration."
+    },
+    {
+      "type": "setparam",
+      "device": "usw-aggregation",
+      "stage": "override",
+      "output": "setparam-usw-aggregation-vlan100-port3-override.json",
+      "note": "Synthetic VLAN and port-override configuration."
+    },
+    {
+      "type": "setparam",
+      "device": "usw-pro-max-24",
+      "stage": "baseline",
+      "output": "setparam-usw-pro-max-24-baseline.json"
+    },
+    {
+      "type": "setparam",
+      "device": "u7-pro-xg-b",
+      "stage": "ssid",
+      "output": "setparam-u7-pro-xg-b-with-fixture-ssid.json"
+    },
+    {
+      "type": "diagnostics",
+      "device": "usw-aggregation",
+      "stage": "override",
+      "output": "diagnostics-usw-aggregation.json"
+    },
+    {
+      "type": "diagnostics",
+      "device": "u7-pro-xg-b",
+      "stage": "ssid",
+      "output": "diagnostics-u7-pro-xg-b.json"
+    },
+    {
+      "type": "inform",
+      "source": "log",
+      "device": "usw-aggregation",
+      "output": "inform-usw-aggregation.json"
+    },
+    {
+      "type": "inform",
+      "source": "log",
+      "device": "usw-pro-max-24",
+      "output": "inform-usw-pro-max-24.json"
+    },
+    {
+      "type": "inform",
+      "source": "log",
+      "device": "u7-pro-xg-b",
+      "output": "inform-u7-pro-xg-b.json"
+    }
+  ]
+}

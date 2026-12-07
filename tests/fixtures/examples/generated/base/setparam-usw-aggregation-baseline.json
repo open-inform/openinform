@@ -1,0 +1,13 @@
+{
+  "_capture": {
+    "capture_date": "not applicable (synthetic)",
+    "controller_version": "synthetic-example-1",
+    "device_mac": "02:00:00:00:00:01",
+    "note": "Synthetic baseline switch configuration.",
+    "site": "default",
+    "source": "GET /diag/s/default/device/<mac> -> expected_system_cfg + mgmt",
+    "source_controller": "tracked synthetic example; no controller or hardware required"
+  },
+  "mgmt_cfg": "cfgversion=1111111111111111\nauthkey=<scrubbed-secret>\ninform_url=http://192.0.2.1:8080/inform\n",
+  "system_cfg": "# unifi\nunifi.version=synthetic-example-1\nunifi.anonymous_controller_id=<scrubbed-secret>\nunifi.anonymous_site_id=<scrubbed-secret>\nunifi.key=<scrubbed-secret>\n# users\nusers.1.name=admin\nusers.1.password=<scrubbed-password-hash>\n# switch\nswitch.vlan.1.id=1\nswitch.vlan.1.mode=untagged\nswitch.wevent.key=<scrubbed-secret>\n# syslog\nsyslog.remote.ip=192.0.2.10\n"
+}

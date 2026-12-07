@@ -1,0 +1,9 @@
+<Project>
+  <PropertyGroup>
+    <Authors>SipMX LLC</Authors>
+    <Company>SipMX LLC</Company>
+    <Copyright>Copyright (C) 2026 SipMX LLC</Copyright>
+    <PackageLicenseExpression>AGPL-3.0-only</PackageLicenseExpression>
+    <RepositoryUrl>https://github.com/open-inform/openinform</RepositoryUrl>
+  </PropertyGroup>
+</Project>
