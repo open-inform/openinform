@@ -59,7 +59,7 @@ public class UnifiNeighborFlowTests(UnifiNeighborServerFactory factory) : IClass
 
         // The repoint went to the UniFi side as devmgr "migrate", targeting
         // the inform_ip the device already reaches this box on, with our port.
-        var call = Assert.Single(factory.ControllerApi.Calls);
+        var call = Assert.Single(factory.ControllerApi.Calls, c => c.Mac == MoveInMacColon);
         Assert.Equal("default", call.Site);
         Assert.Equal(MoveInMacColon, call.Mac);
         Assert.Equal("http://198.51.100.31:8080/inform", call.InformUrl);
@@ -96,6 +96,35 @@ public class UnifiNeighborFlowTests(UnifiNeighborServerFactory factory) : IClass
 
         var device2 = await client.GetFromJsonAsync<JsonElement>($"/api/devices/{MoveInMacColon}");
         Assert.Equal("Adopted", device2.GetProperty("state").GetString());
+    }
+
+    [Fact]
+    public async Task Move_ExplicitInformUrl_OverridesNeighborInformIp()
+    {
+        using var client = factory.CreateClient();
+        const string mac = "1c:6a:1b:10:02:36";
+        const string targetUrl = "http://10.200.2.1:8081/inform";
+        factory.Neighbor.Devices.Add(AdoptedNeighbor(mac) with { InformIp = "fe80::2e0:67ff:fe2e:bc61" });
+
+        var move = await client.PostAsJsonAsync($"/api/unifi-neighbor/devices/{mac}/move", new { informUrl = targetUrl });
+
+        Assert.Equal(HttpStatusCode.Accepted, move.StatusCode);
+        var call = Assert.Single(factory.ControllerApi.Calls, c => c.Mac == mac);
+        Assert.Equal(targetUrl, call.InformUrl);
+    }
+
+    [Fact]
+    public async Task Move_AutomaticIpv6InformIp_BuildsBracketedUrl()
+    {
+        using var client = factory.CreateClient();
+        const string mac = "1c:6a:1b:10:02:37";
+        factory.Neighbor.Devices.Add(AdoptedNeighbor(mac) with { InformIp = "fe80::2e0:67ff:fe2e:bc61" });
+
+        var move = await client.PostAsync($"/api/unifi-neighbor/devices/{mac}/move", content: null);
+
+        Assert.Equal(HttpStatusCode.Accepted, move.StatusCode);
+        var call = Assert.Single(factory.ControllerApi.Calls, c => c.Mac == mac);
+        Assert.Equal("http://[fe80::2e0:67ff:fe2e:bc61]:8080/inform", call.InformUrl);
     }
 
     [Fact]

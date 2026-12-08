@@ -55,6 +55,8 @@ public static class UnifiNeighborEndpoints
         string Mac, string? Name, string? Model, string? ModelDisplay, string? Ip,
         string? FirmwareVersion, bool Adopted, DateTime? LastSeen, string? InformUrl);
 
+    public sealed record MoveRequest(string? InformUrl);
+
     private static async Task<IResult> ListDevicesAsync(
         IOptions<UnifiNeighborOptions> neighborOptions,
         IUnifiNeighborDb neighbor,
@@ -70,6 +72,7 @@ public static class UnifiNeighborEndpoints
 
     private static async Task<IResult> MoveDeviceAsync(
         string mac,
+        MoveRequest? moveRequest,
         IOptions<UnifiNeighborOptions> neighborOptions,
         IOptions<OpenInformOptions> options,
         IUnifiNeighborDb neighbor,
@@ -83,6 +86,18 @@ public static class UnifiNeighborEndpoints
             return Results.Json(new { error = "UniFi neighbor integration is disabled (UnifiNeighbor:Enabled)" }, statusCode: 503);
         if (!MacAddress.TryNormalize(mac, out var normalized))
             return Results.BadRequest(new { error = "Invalid MAC address" });
+
+        string? explicitRepointUrl = null;
+        if (moveRequest?.InformUrl is not null)
+        {
+            if (!Uri.TryCreate(moveRequest.InformUrl, UriKind.Absolute, out var uri)
+                || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps)
+                || !string.IsNullOrEmpty(uri.UserInfo)
+                || !string.IsNullOrEmpty(uri.Query)
+                || !string.IsNullOrEmpty(uri.Fragment))
+                return Results.BadRequest(new { error = "informUrl must be an absolute HTTP(S) URL without credentials, query, or fragment" });
+            explicitRepointUrl = moveRequest.InformUrl;
+        }
 
         var theirs = await neighbor.FindByMacAsync(ToColonMac(normalized), ct);
         if (theirs is null)
@@ -123,7 +138,7 @@ public static class UnifiNeighborEndpoints
         // correct on multi-homed boxes. A repoint failure does not fail the
         // move: the manual UI step remains as the fallback.
         var neighborOpts = neighborOptions.Value;
-        var repointUrl = ResolveRepointUrl(theirs, options.Value);
+        var repointUrl = explicitRepointUrl ?? ResolveRepointUrl(theirs, options.Value);
         var credsConfigured = !string.IsNullOrEmpty(neighborOpts.AdminUser)
                               && !string.IsNullOrEmpty(neighborOpts.AdminPassword);
         string? repointError = null;
@@ -173,10 +188,13 @@ public static class UnifiNeighborEndpoints
     {
         var (_, port) = ParseHostPort(options.InformUrl);
         if (theirs.InformIp is not null)
-            return $"http://{theirs.InformIp}:{port}/inform";
+            return BuildInformUrl(theirs.InformIp, port);
         var (host, _) = ParseHostPort(options.InformUrl);
-        return host is null ? null : $"http://{host}:{port}/inform";
+        return host is null ? null : BuildInformUrl(host, port);
     }
+
+    private static string BuildInformUrl(string host, int port) =>
+        new UriBuilder(Uri.UriSchemeHttp, host, port, "inform").Uri.GetLeftPart(UriPartial.Path);
 
     private static string ToColonMac(string normalized) =>
         string.Join(':', Enumerable.Range(0, 6).Select(i => normalized.Substring(i * 2, 2)));
@@ -184,7 +202,7 @@ public static class UnifiNeighborEndpoints
     private static (string? Host, int Port) ParseHostPort(string? informUrl)
     {
         if (informUrl is not null && Uri.TryCreate(informUrl, UriKind.Absolute, out var uri))
-            return (uri.Host, uri.Port);
+            return (uri.DnsSafeHost, uri.Port);
         return (null, 8081);
     }
 }
