@@ -116,6 +116,12 @@
           "OpenInform.Data": "[1.0.0, )"
         }
       },
+      "openinform.sshbroker": {
+        "type": "Project",
+        "dependencies": {
+          "SSH.NET": "[2026.0.1, )"
+        }
+      },
       "openinform.unifi": {
         "type": "Project"
       },

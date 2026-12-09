@@ -235,6 +235,7 @@ public class SshTransportTests
                 Host = "device.example.test",
                 Username = "openinform",
                 PrivateKeyPem = "fake-key-material-for-validation-only",
+                HostKeyAlgorithm = "ssh-ed25519",
                 HostKeyFingerprint = null!,
             }));
     }
@@ -298,6 +299,7 @@ public class SshTransportTests
         Port = port,
         Username = "openinform",
         PrivateKeyPem = privateKeyPem,
+        HostKeyAlgorithm = "ssh-ed25519",
         HostKeyFingerprint = hostKeyFingerprint ?? SshHostKeyFingerprint.FromPublicKey(HostKey),
         ConnectionTimeout = connectionTimeout ?? TimeSpan.FromSeconds(5),
         CommandTimeout = commandTimeout ?? TimeSpan.FromSeconds(5),
