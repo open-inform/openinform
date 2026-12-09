@@ -13,7 +13,7 @@ internal interface ISshClientFactory
 {
     ISshClient Create(
         SshTransportOptions options,
-        Func<ReadOnlyMemory<byte>, bool> hostKeyVerifier);
+        Func<ReadOnlyMemory<byte>, string, bool> hostKeyVerifier);
 }
 
 internal interface ISshClient : IDisposable
@@ -43,7 +43,7 @@ internal sealed class SshNetClientFactory : ISshClientFactory
 {
     public ISshClient Create(
         SshTransportOptions options,
-        Func<ReadOnlyMemory<byte>, bool> hostKeyVerifier) =>
+        Func<ReadOnlyMemory<byte>, string, bool> hostKeyVerifier) =>
         new SshNetClient(CreateConnectionInfo(options), hostKeyVerifier);
 
     internal static SshConnectionInfo CreateConnectionInfo(SshTransportOptions options)
@@ -70,11 +70,11 @@ internal sealed class SshNetClientFactory : ISshClientFactory
 internal sealed class SshNetClient : ISshClient
 {
     private readonly SshClient _client;
-    private readonly Func<ReadOnlyMemory<byte>, bool> _hostKeyVerifier;
+    private readonly Func<ReadOnlyMemory<byte>, string, bool> _hostKeyVerifier;
 
     internal SshNetClient(
         SshConnectionInfo connectionInfo,
-        Func<ReadOnlyMemory<byte>, bool> hostKeyVerifier)
+        Func<ReadOnlyMemory<byte>, string, bool> hostKeyVerifier)
     {
         _hostKeyVerifier = hostKeyVerifier;
         _client = new SshClient(connectionInfo);
@@ -137,7 +137,7 @@ internal sealed class SshNetClient : ISshClient
 
     private void OnHostKeyReceived(object? sender, HostKeyEventArgs args)
     {
-        args.CanTrust = _hostKeyVerifier(args.HostKey);
+        args.CanTrust = _hostKeyVerifier(args.HostKey, args.HostKeyName);
     }
 }
 

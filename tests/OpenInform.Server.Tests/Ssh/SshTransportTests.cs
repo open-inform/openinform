@@ -47,6 +47,20 @@ public class SshTransportTests
     }
 
     [Fact]
+    public async Task Connect_RejectsMismatchedHostKeyAlgorithm()
+    {
+        var factory = new FakeSshClientFactory();
+        await using var transport = CreateTransport(
+            factory,
+            out _,
+            ValidOptions(hostKeyAlgorithm: "ssh-rsa"));
+
+        await Assert.ThrowsAsync<SshConnectionException>(() => transport.ExecuteAsync("true"));
+
+        Assert.True(factory.Client.IsDisposed);
+    }
+
+    [Fact]
     public async Task Connect_EnforcesHandshakeTimeout()
     {
         var factory = new FakeSshClientFactory
@@ -235,6 +249,7 @@ public class SshTransportTests
                 Host = "device.example.test",
                 Username = "openinform",
                 PrivateKeyPem = "fake-key-material-for-validation-only",
+                HostKeyAlgorithm = "ssh-ed25519",
                 HostKeyFingerprint = null!,
             }));
     }
@@ -290,6 +305,7 @@ public class SshTransportTests
         int port = 22,
         string privateKeyPem = "fake-key-material-for-validation-only",
         SshHostKeyFingerprint? hostKeyFingerprint = null,
+        string hostKeyAlgorithm = "ssh-ed25519",
         TimeSpan? connectionTimeout = null,
         TimeSpan? commandTimeout = null,
         TimeSpan? maximumLifetime = null) => new()
@@ -298,6 +314,7 @@ public class SshTransportTests
         Port = port,
         Username = "openinform",
         PrivateKeyPem = privateKeyPem,
+        HostKeyAlgorithm = hostKeyAlgorithm,
         HostKeyFingerprint = hostKeyFingerprint ?? SshHostKeyFingerprint.FromPublicKey(HostKey),
         ConnectionTimeout = connectionTimeout ?? TimeSpan.FromSeconds(5),
         CommandTimeout = commandTimeout ?? TimeSpan.FromSeconds(5),
@@ -312,7 +329,7 @@ public class SshTransportTests
 
         public ISshClient Create(
             SshTransportOptions options,
-            Func<ReadOnlyMemory<byte>, bool> hostKeyVerifier)
+            Func<ReadOnlyMemory<byte>, string, bool> hostKeyVerifier)
         {
             WasCreated = true;
             Client.HostKeyVerifier = hostKeyVerifier;
@@ -322,7 +339,7 @@ public class SshTransportTests
 
     private sealed class FakeSshClient : ISshClient
     {
-        public Func<ReadOnlyMemory<byte>, bool>? HostKeyVerifier { get; set; }
+        public Func<ReadOnlyMemory<byte>, string, bool>? HostKeyVerifier { get; set; }
 
         public Func<CancellationToken, Task>? OnConnect { get; set; }
 
@@ -338,7 +355,7 @@ public class SshTransportTests
 
         public async Task ConnectAsync(CancellationToken cancellationToken)
         {
-            if (HostKeyVerifier?.Invoke(HostKey) == false)
+            if (HostKeyVerifier?.Invoke(HostKey, "ssh-ed25519") == false)
             {
                 throw new SshConnectionException("The host key does not match the configured pin.");
             }

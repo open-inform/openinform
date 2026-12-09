@@ -155,7 +155,11 @@ public sealed class SshNetTransport : ISshTransport
         _client = null;
         var client = _clientFactory.Create(
             _options,
-            publicKey => _options.HostKeyFingerprint.Matches(publicKey.Span));
+            (publicKey, algorithm) => string.Equals(
+                algorithm,
+                _options.HostKeyAlgorithm,
+                StringComparison.Ordinal)
+                && _options.HostKeyFingerprint.Matches(publicKey.Span));
         try
         {
             using var connectionTimeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);

@@ -12,6 +12,8 @@ public sealed class SshTransportOptions
 
     public required string PrivateKeyPem { get; init; }
 
+    public required string HostKeyAlgorithm { get; init; }
+
     public required SshHostKeyFingerprint HostKeyFingerprint { get; init; }
 
     /// <summary>Limits the complete connection and authentication handshake.</summary>
@@ -44,6 +46,12 @@ public sealed class SshTransportOptions
         if (string.IsNullOrWhiteSpace(PrivateKeyPem))
         {
             throw new ArgumentException("A private key is required; password authentication is not supported.", nameof(PrivateKeyPem));
+        }
+
+        if (HostKeyAlgorithm is not ("ssh-ed25519" or "ssh-rsa"
+            or "ecdsa-sha2-nistp256" or "ecdsa-sha2-nistp384" or "ecdsa-sha2-nistp521"))
+        {
+            throw new ArgumentException("The pinned host-key algorithm is not supported.", nameof(HostKeyAlgorithm));
         }
 
         ArgumentNullException.ThrowIfNull(HostKeyFingerprint);
