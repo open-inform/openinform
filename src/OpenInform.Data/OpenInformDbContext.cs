@@ -12,6 +12,10 @@ public class OpenInformDbContext(DbContextOptions options) : DbContext(options)
     public DbSet<WifiNetwork> WifiNetworks => Set<WifiNetwork>();
     public DbSet<PortProfile> PortProfiles => Set<PortProfile>();
     public DbSet<AdminUser> AdminUsers => Set<AdminUser>();
+    public DbSet<ControllerUser> ControllerUsers => Set<ControllerUser>();
+    public DbSet<DeviceSshCredential> DeviceSshCredentials => Set<DeviceSshCredential>();
+    public DbSet<SshHardeningJob> SshHardeningJobs => Set<SshHardeningJob>();
+    public DbSet<SshSessionAudit> SshSessionAudits => Set<SshSessionAudit>();
     public DbSet<Setting> Settings => Set<Setting>();
     public DbSet<FirmwareUpgrade> FirmwareUpgrades => Set<FirmwareUpgrade>();
 
@@ -71,6 +75,58 @@ public class OpenInformDbContext(DbContextOptions options) : DbContext(options)
             e.Property(u => u.Username).HasMaxLength(64);
             e.Property(u => u.PasswordHashBc).HasMaxLength(128);
             e.Property(u => u.PasswordHashCrypt).HasMaxLength(128);
+        });
+
+        modelBuilder.Entity<ControllerUser>(e =>
+        {
+            e.HasIndex(u => u.Username).IsUnique();
+            e.Property(u => u.Username).HasMaxLength(64);
+            e.Property(u => u.PasswordHash).HasMaxLength(256);
+            e.Property(u => u.Role).HasMaxLength(32);
+            e.Property(u => u.ProtectedTotpSecret).HasMaxLength(2048);
+        });
+
+        modelBuilder.Entity<DeviceSshCredential>(e =>
+        {
+            e.HasIndex(c => c.DeviceId).IsUnique();
+            e.Property(c => c.Username).HasMaxLength(64);
+            e.Property(c => c.PublicKey).HasMaxLength(4096);
+            e.Property(c => c.HostKeyAlgorithm).HasMaxLength(64);
+            e.Property(c => c.HostKeySha256Fingerprint).HasMaxLength(64);
+            e.HasOne(c => c.Device).WithOne()
+                .HasForeignKey<DeviceSshCredential>(c => c.DeviceId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<SshHardeningJob>(e =>
+        {
+            e.HasIndex(j => j.State);
+            e.Property(j => j.State).HasMaxLength(32);
+            e.Property(j => j.CurrentStep).HasMaxLength(64);
+            e.Property(j => j.FailureReason).HasMaxLength(1024);
+            e.Property(j => j.RecoveryPublicKey).HasMaxLength(4096);
+            e.Property(j => j.Attempt).HasDefaultValue(1);
+            e.HasOne(j => j.Device).WithMany()
+                .HasForeignKey(j => j.DeviceId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(j => j.RequestedByUser).WithMany()
+                .HasForeignKey(j => j.RequestedByUserId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<SshSessionAudit>(e =>
+        {
+            e.HasIndex(a => a.StartedAt);
+            e.Property(a => a.Username).HasMaxLength(64);
+            e.Property(a => a.DeviceIdentity).HasMaxLength(128);
+            e.Property(a => a.DeviceMAC).HasMaxLength(12);
+            e.Property(a => a.Outcome).HasMaxLength(32);
+            e.Property(a => a.FailureReason).HasMaxLength(1024);
+            e.Property(a => a.SourceAddress).HasMaxLength(45);
+            e.Property(a => a.HostKeySha256Fingerprint).HasMaxLength(64);
+            e.Property(a => a.Reason).HasMaxLength(512);
+            e.HasOne(a => a.User).WithMany()
+                .HasForeignKey(a => a.UserId).OnDelete(DeleteBehavior.SetNull);
+            e.HasOne(a => a.Device).WithMany()
+                .HasForeignKey(a => a.DeviceId).OnDelete(DeleteBehavior.SetNull);
         });
 
         modelBuilder.Entity<Setting>(e =>
