@@ -5,6 +5,12 @@ model is logged and skipped rather than receiving a guessed `system_cfg`.
 This guide covers the path from sanitized samples to a reviewed model profile,
 golden tests, simulator checks, and firmware metadata.
 
+For the hardware-validated sequence that starts with an existing controller,
+captures evidence before adoption, and verifies migration and firmware, see the
+[device onboarding cookbook](device-onboarding-cookbook.md). Use both guides
+when adding configuration support: the cookbook establishes the hardware
+baseline, and this guide turns reviewed evidence into a safe model profile.
+
 ## What to collect
 
 Collect the smallest samples that answer these questions:

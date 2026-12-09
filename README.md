@@ -210,9 +210,18 @@ Set the production admin key, database, reachable inform URL, and persistent
 firmware path when installing the package. Keep the SQLite database or MySQL
 data and the firmware store on persistent storage.
 
+## Hardware validation
+
+The [device onboarding cookbook](docs/device-onboarding-cookbook.md#8-worked-result-u5g-max-outdoor)
+records a real U5G Max Outdoor evaluation: pre-adoption capture, existing-key
+migration, and a cached-firmware upgrade from `7.3.34.18233` to `8.0.4.19980`.
+Modem configuration provisioning and router management were not established.
+Simulator results are not a substitute for these hardware checks.
+
 ## Documentation and contributing
 
 - [Protocol documentation](docs/protocol/README.md)
+- [Device onboarding cookbook](docs/device-onboarding-cookbook.md)
 - [Adding device support](docs/device-support.md)
 - [Firmware upgrades](docs/firmware-upgrades.md)
 - [NetBox integration](docs/netbox-integration.md)
