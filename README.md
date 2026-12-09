@@ -224,6 +224,8 @@ Simulator results are not a substitute for these hardware checks.
 - [Device onboarding cookbook](docs/device-onboarding-cookbook.md)
 - [Adding device support](docs/device-support.md)
 - [Firmware upgrades](docs/firmware-upgrades.md)
+- [SSH management security architecture](docs/ssh-management.md)
+- [SSH hardening and recovery runbook](docs/ssh-hardening-runbook.md)
 - [NetBox integration](docs/netbox-integration.md)
 - [Contributing](CONTRIBUTING.md)
 - [Governance](GOVERNANCE.md)
