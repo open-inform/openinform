@@ -21,69 +21,6 @@ function relTime(iso) {
   return `${Math.round(secs / 3600)} h ago`;
 }
 
-const authDialog = document.getElementById("auth-dialog");
-const authKeyInput = document.getElementById("admin-key");
-const authError = document.getElementById("auth-error");
-const sessionKeyName = "openinform.adminKey";
-let adminKey = sessionStorage.getItem(sessionKeyName) || "";
-
-function showAuth(message) {
-  authError.textContent = message || "";
-  if (!authDialog.open) authDialog.showModal();
-  authKeyInput.focus();
-}
-
-async function apiFetch(url, options = {}) {
-  const headers = new Headers(options.headers || {});
-  if (url.startsWith("/api/")) headers.set("Authorization", `Bearer ${adminKey}`);
-  const response = await fetch(url, { ...options, headers });
-  if (response.status === 401) {
-    adminKey = "";
-    sessionStorage.removeItem(sessionKeyName);
-    showAuth("The key was not accepted. Enter the admin API key.");
-  } else if (response.status === 503
-    && response.headers.get("X-OpenInform-Admin-Auth") === "not-configured") {
-    showAuth("The server has no admin API key. Set Admin:ApiKey and restart it.");
-  }
-  return response;
-}
-
-async function fetchJson(url, options) {
-  const r = await apiFetch(url, options);
-  if (r.status === 404) return null;
-  if (!r.ok) {
-    const body = await r.json().catch(() => null);
-    throw new Error((body && body.error) || `${url}: HTTP ${r.status}`);
-  }
-  return r.json();
-}
-
-async function post(url, body) {
-  const r = await apiFetch(url, {
-    method: "POST",
-    headers: body ? { "Content-Type": "application/json" } : {},
-    body: body ? JSON.stringify(body) : null,
-  });
-  if (!r.ok) {
-    let msg = `HTTP ${r.status}`;
-    try { msg = (await r.json()).error || msg; } catch { /* keep status */ }
-    throw new Error(msg);
-  }
-}
-
-async function put(url, body) {
-  const r = await apiFetch(url, {
-    method: "PUT",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body ?? {}),
-  });
-  if (!r.ok) {
-    let msg = `HTTP ${r.status}`;
-    try { msg = (await r.json()).error || msg; } catch { /* keep status */ }
-    throw new Error(msg);
-  }
-}
-
 function versionsFor(device, images) {
   const names = [device.model, device.modelDisplay].filter(Boolean).map(s => s.toLowerCase());
   const out = [];
@@ -106,12 +43,15 @@ function upgradeCell(up) {
 function actionCell(d, images) {
   const mac = colonMac(d.mac);
   const parts = [];
+  const actionButton = (action, label, danger = false) =>
+    `<button type="button" data-action="${action}" data-mac="${mac}"${danger ? ' class="danger"' : ""}>${label}</button>`;
   if (d.state === "Pending") {
-    parts.push(`<button onclick="onAdopt('${mac}')">Adopt</button>`);
+    parts.push(actionButton("adopt", "Adopt"));
   }
   if (d.adoptedAt) {
-    parts.push(`<button onclick="onConfig('${mac}', true)">Config</button>`);
-    parts.push(`<button onclick="onProvision('${mac}')">Re-provision</button>`);
+    parts.push(actionButton("config", "Config"));
+    parts.push(actionButton("provision", "Re-provision"));
+    if (canViewSsh()) parts.push(actionButton("ssh", "SSH"));
     const versions = versionsFor(d, images);
     if (versions.length) {
       const opts = versions
@@ -119,19 +59,19 @@ function actionCell(d, images) {
         .join("");
       parts.push(
         `<select id="fw-${d.mac}">${opts}</select>` +
-        `<button onclick="onUpgrade('${mac}','${d.mac}')">Upgrade</button>`);
+        `<button type="button" data-action="upgrade" data-mac="${mac}" data-hex="${d.mac}">Upgrade</button>`);
     }
   }
   // Release restores the factory authkey (needs the device online); remove
   // just deletes our record, for devices already gone.
   const online = d.lastInformAt && (Date.now() - new Date(d.lastInformAt).getTime()) < 90000;
   if (d.adoptedAt && online) {
-    parts.push(`<button class="danger" onclick="onRelease('${mac}')">Release</button>`);
+    parts.push(actionButton("release", "Release", true));
     if (neighborInformUrl) {
-      parts.push(`<button class="danger" onclick="onMoveToUnifi('${mac}')">Move to UniFi</button>`);
+      parts.push(actionButton("move-to-unifi", "Move to UniFi", true));
     }
   } else {
-    parts.push(`<button class="danger" onclick="onRemove('${mac}')">Remove</button>`);
+    parts.push(actionButton("remove", "Remove", true));
   }
   return parts.join(" ") || '<span class="muted">-</span>';
 }
@@ -163,7 +103,7 @@ async function loadNeighbor() {
       <td>${esc(d.ip)}</td>
       <td>${d.adopted ? "yes" : '<span class="muted">no</span>'}</td>
       <td>${relTime(d.lastSeen)}</td>
-      <td>${d.adopted ? `<button onclick="onMoveHere('${esc(d.mac)}')">Move here</button>` : '<span class="muted">-</span>'}</td>
+      <td>${d.adopted ? `<button type="button" data-action="move-here" data-mac="${esc(d.mac)}">Move here</button>` : '<span class="muted">-</span>'}</td>
     </tr>`).join("");
 }
 
@@ -178,7 +118,7 @@ async function loadDevices(images) {
   devicesBody.innerHTML = devices.map((d, i) => `
     <tr>
       <td>${esc(colonMac(d.mac))}</td>
-      <td class="editable" title="click to rename" onclick="onRename('${colonMac(d.mac)}', this)">${esc(d.name) || '<span class="muted">-</span>'}</td>
+      <td class="editable" title="click to rename" data-action="rename" data-mac="${colonMac(d.mac)}">${esc(d.name) || '<span class="muted">-</span>'}</td>
       <td>${esc(d.modelDisplay || d.model)}</td>
       <td>${esc(d.firmwareVersion)}</td>
       <td>${esc(d.ipAddress)}</td>
@@ -349,18 +289,22 @@ function start() {
   initialize();
 }
 
-document.getElementById("auth-form").addEventListener("submit", event => {
-  event.preventDefault();
-  const key = authKeyInput.value;
-  if (!key) return;
-  adminKey = key;
-  sessionStorage.setItem(sessionKeyName, key);
-  authKeyInput.value = "";
-  authError.textContent = "";
-  authDialog.close();
-  start();
+document.addEventListener("click", event => {
+  const target = event.target.closest("[data-action]");
+  if (!target) return;
+  const mac = target.dataset.mac;
+  switch (target.dataset.action) {
+    case "adopt": onAdopt(mac); break;
+    case "config": onConfig(mac, true); break;
+    case "provision": onProvision(mac); break;
+    case "ssh": onSsh(mac); break;
+    case "upgrade": onUpgrade(mac, target.dataset.hex); break;
+    case "release": onRelease(mac); break;
+    case "move-to-unifi": onMoveToUnifi(mac); break;
+    case "move-here": onMoveHere(mac); break;
+    case "remove": onRemove(mac); break;
+    case "rename": onRename(mac, target); break;
+  }
 });
-authDialog.addEventListener("cancel", event => event.preventDefault());
 
-if (adminKey) start();
-else showAuth("");
+initializeAuthentication(start);
