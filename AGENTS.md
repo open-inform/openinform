@@ -16,6 +16,10 @@ duplicate its implementation here.
   factory-key release behavior.
 - `docs/firmware-upgrades.md` defines the operator-managed image store and
   upgrade lifecycle.
+- `docs/ssh-management.md` defines SSH identity, credential, broker, grant,
+  and audit security boundaries.
+- `docs/ssh-hardening-runbook.md` defines migration checks, staged canary
+  validation, offline recovery, and rollback.
 - `tests/fixtures/README.md` defines the public deterministic fixture pipeline.
 
 Search these documents and the existing tests before designing a new workflow.
@@ -86,6 +90,14 @@ when it is absent. Never expose admin credentials, neighbor credentials, or
 device authentication keys in API responses, change logs, or logs. Device
 inform, status, identity, health, and firmware endpoints have different
 authentication requirements; review `README.md` before changing that boundary.
+
+The legacy admin API key must not satisfy SSH step-up or issue terminal/hardening
+grants. Require a named `SecurityAdmin` and recent TOTP verification. Never
+serialize password hashes, protected TOTP secrets, private keys, grant secrets,
+or bootstrap passwords. Pin host keys explicitly, use per-device credentials,
+and audit metadata only. Unknown models fail closed; keep password access until
+both the per-device key and offline recovery key pass fresh-connection tests.
+Run the staged runbook on isolated hardware before claiming device support.
 
 ## Device and firmware work
 
