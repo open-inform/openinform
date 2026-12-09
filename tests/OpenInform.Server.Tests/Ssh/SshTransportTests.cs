@@ -309,17 +309,17 @@ public class SshTransportTests
         TimeSpan? connectionTimeout = null,
         TimeSpan? commandTimeout = null,
         TimeSpan? maximumLifetime = null) => new()
-    {
-        Host = host,
-        Port = port,
-        Username = "openinform",
-        PrivateKeyPem = privateKeyPem,
-        HostKeyAlgorithm = hostKeyAlgorithm,
-        HostKeyFingerprint = hostKeyFingerprint ?? SshHostKeyFingerprint.FromPublicKey(HostKey),
-        ConnectionTimeout = connectionTimeout ?? TimeSpan.FromSeconds(5),
-        CommandTimeout = commandTimeout ?? TimeSpan.FromSeconds(5),
-        MaximumLifetime = maximumLifetime ?? TimeSpan.FromSeconds(5),
-    };
+        {
+            Host = host,
+            Port = port,
+            Username = "openinform",
+            PrivateKeyPem = privateKeyPem,
+            HostKeyAlgorithm = hostKeyAlgorithm,
+            HostKeyFingerprint = hostKeyFingerprint ?? SshHostKeyFingerprint.FromPublicKey(HostKey),
+            ConnectionTimeout = connectionTimeout ?? TimeSpan.FromSeconds(5),
+            CommandTimeout = commandTimeout ?? TimeSpan.FromSeconds(5),
+            MaximumLifetime = maximumLifetime ?? TimeSpan.FromSeconds(5),
+        };
 
     private sealed class FakeSshClientFactory : ISshClientFactory
     {

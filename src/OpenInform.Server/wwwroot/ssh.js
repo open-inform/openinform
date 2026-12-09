@@ -16,7 +16,7 @@ function credentialStatusRows(credential) {
     ["Username", credential.username],
     ["Public key", credential.publicKey],
     ["Host-key algorithm", credential.hostKeyAlgorithm],
-    ["Pinned SHA-256 fingerprint", credential.hostKeyFingerprintSha256],
+    ["Pinned SHA-256 fingerprint", credential.hostKeySha256Fingerprint],
     ["Enrolled", credential.createdAt],
     ["Last verified use", credential.lastUsedAt || "not used yet"],
   ];
@@ -38,7 +38,8 @@ function jobStateLabel(state) {
     Succeeded: "Succeeded - the controller reports success; independent hardware validation is still required.",
     Failed: "Failed - inspect the sanitized failure and recovery state before retrying.",
     RolledBack: "Rolled back - the controller reports that the previous access method was restored.",
-    Cancelled: "Cancelled - the job was cancelled; verify device access before retrying.",
+    Canceling: "Canceling - stop requested; wait for the final recovery state.",
+    Canceled: "Canceled - the job was canceled; verify device access before retrying.",
   };
   return labels[state] || `${state} - state reported by the controller`;
 }
@@ -56,16 +57,14 @@ function renderHardeningJob(job) {
   const rows = [
     ["State", jobStateLabel(job.state)],
     ["Current stage", job.currentStep || "not started"],
-    ["Recovery public key", job.recoveryPublicKey],
-    ["Controller source CIDR", job.controllerCidr],
     ["Requested", job.createdAt],
     ["Started", job.startedAt || "not started"],
     ["Completed", job.completedAt || "not completed"],
-    ["Sanitized failure", job.failure || "none"],
+    ["Sanitized failure", job.failureReason || "none"],
   ];
   container.innerHTML = `<dl>${rows.map(([label, value]) =>
     `<dt>${esc(label)}</dt><dd class="wrap-value">${esc(value)}</dd>`).join("")}</dl>`;
-  const active = ["Queued", "Running"].includes(job.state);
+  const active = ["Queued", "Running", "Canceling"].includes(job.state);
   cancelButton.hidden = !active;
   if (!active && hardeningPollTimer) {
     clearTimeout(hardeningPollTimer);
@@ -77,7 +76,7 @@ async function loadHardeningJob(schedulePoll = true) {
   if (!sshDeviceMac || !sshDialog.open) return;
   const job = await fetchJson(`/api/devices/${encodeURIComponent(sshDeviceMac)}/ssh/hardening`);
   renderHardeningJob(job);
-  if (schedulePoll && job && ["Queued", "Running"].includes(job.state) && !hardeningPollTimer) {
+  if (schedulePoll && job && ["Queued", "Running", "Canceling"].includes(job.state) && !hardeningPollTimer) {
     hardeningPollTimer = setTimeout(async () => {
       hardeningPollTimer = null;
       try { await loadHardeningJob(); } catch (error) { sshError.textContent = error.message; }
@@ -139,11 +138,11 @@ document.getElementById("ssh-observe-button").addEventListener("click", async ()
   sshError.textContent = "";
   try {
     observedSshHostKey = await post(
-      `/api/devices/${encodeURIComponent(sshDeviceMac)}/ssh/credentials/observe-host-key`);
+      `/api/devices/${encodeURIComponent(sshDeviceMac)}/ssh/credentials/observe`);
     const observation = document.getElementById("ssh-observation");
     observation.innerHTML = `<dl>
       <dt>Observed algorithm</dt><dd>${esc(observedSshHostKey.algorithm)}</dd>
-      <dt>Observed SHA-256 fingerprint</dt><dd class="wrap-value">${esc(observedSshHostKey.fingerprintSha256)}</dd>
+      <dt>Observed SHA-256 fingerprint</dt><dd class="wrap-value">${esc(observedSshHostKey.fingerprint)}</dd>
     </dl>`;
     observation.hidden = false;
     document.getElementById("ssh-host-key-confirmed").checked = false;
@@ -168,10 +167,9 @@ document.getElementById("ssh-enroll-form").addEventListener("submit", async even
       `/api/devices/${encodeURIComponent(sshDeviceMac)}/ssh/credentials`,
       {
         username,
-        password,
+        bootstrapPassword: password,
         hostKeyAlgorithm: observedSshHostKey.algorithm,
-        hostKeyFingerprintSha256: observedSshHostKey.fingerprintSha256,
-        hostKeyConfirmed: true,
+        hostKeySha256Fingerprint: observedSshHostKey.fingerprint,
       }));
     document.getElementById("ssh-host-key-confirmed").checked = false;
     observedSshHostKey = null;
@@ -203,18 +201,20 @@ document.getElementById("hardening-plan-form").addEventListener("submit", async 
   try {
     const plan = await fetchJson(
       `/api/devices/${encodeURIComponent(sshDeviceMac)}/ssh/hardening/plan?controllerCidr=${encodeURIComponent(controllerCidr)}`);
-    latestHardeningPlan = plan;
+    latestHardeningPlan = {
+      ...plan,
+      canStart: plan.hardwareValidated && plan.persistenceValidated,
+    };
     const container = document.getElementById("hardening-plan");
-    const stages = plan.stages.map(stage => `<li><strong>${esc(stage.step)}</strong>: ${esc(stage.detail)}</li>`).join("");
-    const checks = plan.checks.map(check =>
-      `<li class="${check.passed ? "plan-pass" : "plan-fail"}">${check.passed ? "Pass" : "Fail"}: ${esc(check.message)}</li>`).join("");
+    const stages = plan.steps.map(step => `<li>${esc(step)}</li>`).join("");
     container.innerHTML = `
-      <p class="${plan.supported ? "plan-pass" : "plan-fail"}">${plan.supported ? "Profile supported" : "Hardening blocked"}</p>
+      <p class="${latestHardeningPlan.canStart ? "plan-pass" : "plan-fail"}">${latestHardeningPlan.canStart ? "Profile validated" : "Hardening blocked pending validation"}</p>
+      <p><strong>Model and firmware:</strong> ${esc(plan.model)} ${esc(plan.firmwareVersion)}</p>
       <p><strong>Hardware validated:</strong> ${plan.hardwareValidated ? "yes" : "no"}</p>
-      <p><strong>Can start:</strong> ${plan.canStart ? "yes" : "no"}</p>
-      <ol>${stages}</ol><ul>${checks}</ul>`;
+      <p><strong>Persistence validated:</strong> ${plan.persistenceValidated ? "yes" : "no"}</p>
+      <ol>${stages}</ol>`;
     container.hidden = false;
-    document.getElementById("hardening-start-button").disabled = !plan.canStart;
+    document.getElementById("hardening-start-button").disabled = !latestHardeningPlan.canStart;
   } catch (error) {
     showSshError(error);
   }
@@ -247,9 +247,9 @@ document.getElementById("hardening-cancel-button").addEventListener("click", asy
   if (!activeHardeningJobId) return;
   if (!confirm("Cancel the active hardening job? Verify device access before attempting another job.")) return;
   try {
-    const job = await sendJson(
-      `/api/devices/${encodeURIComponent(sshDeviceMac)}/ssh/hardening/${encodeURIComponent(activeHardeningJobId)}/cancel`,
-      "POST");
+    const job = await withSshStepUp(() => sendJson(
+      `/api/devices/${encodeURIComponent(sshDeviceMac)}/ssh/hardening/cancel`,
+      "POST"));
     renderHardeningJob(job);
   } catch (error) {
     showSshError(error);

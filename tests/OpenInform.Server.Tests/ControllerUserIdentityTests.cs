@@ -64,6 +64,26 @@ public sealed class ControllerUserIdentityTests
     }
 
     [Fact]
+    public async Task CookieWrites_RejectCrossOriginRequests()
+    {
+        await using var host = new IdentityTestHost();
+        await host.BootstrapAsync();
+        await host.LoginAsync();
+
+        using var rejected = await host.RequestAsync(HttpMethod.Post, "/api/probe/write",
+            origin: "https://attacker.invalid");
+        Assert.Equal(HttpStatusCode.Forbidden, rejected.StatusCode);
+
+        using var accepted = await host.RequestAsync(HttpMethod.Post, "/api/probe/write",
+            origin: "https://localhost");
+        Assert.Equal(HttpStatusCode.OK, accepted.StatusCode);
+
+        using var legacyAutomation = await host.RequestAsync(HttpMethod.Post, "/api/probe/write",
+            includeCookie: false, legacyKey: IdentityTestHost.LegacyKey, origin: "https://attacker.invalid");
+        Assert.Equal(HttpStatusCode.OK, legacyAutomation.StatusCode);
+    }
+
+    [Fact]
     public async Task LoginFailures_AreGenericAndThrottled()
     {
         await using var host = new IdentityTestHost();

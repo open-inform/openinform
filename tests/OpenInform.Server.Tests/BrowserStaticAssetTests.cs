@@ -57,8 +57,8 @@ public sealed class BrowserStaticAssetTests
         Assert.Contains("socket.binaryType = \"arraybuffer\"", script);
         Assert.Contains("const protocol = \"wss:\"", script);
         Assert.Contains("columns: terminal.cols", script);
-        Assert.Contains("pixelWidth:", script);
-        Assert.Contains("pixelHeight:", script);
+        Assert.Contains("widthPixels:", script);
+        Assert.Contains("heightPixels:", script);
         Assert.Contains("type: \"close\"", script);
         Assert.DoesNotContain("innerHTML", script);
         Assert.DoesNotContain("insertAdjacentHTML", script);
@@ -71,7 +71,7 @@ public sealed class BrowserStaticAssetTests
 
         Assert.Contains("Queued - not started", script);
         Assert.Contains("independent hardware validation is still required", script);
-        Assert.Contains("hostKeyConfirmed: true", script);
+        Assert.Contains("hostKeySha256Fingerprint: observedSshHostKey.fingerprint", script);
         Assert.Contains("withSshStepUp", script);
     }
 

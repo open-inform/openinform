@@ -74,7 +74,9 @@ internal sealed class SshTerminalTestHost : IAsyncDisposable
             await db.Database.MigrateAsync();
             db.ControllerUsers.Add(new ControllerUser
             {
-                Username = "user-1", PasswordHash = "test-only", Role = ControllerUserRoles.SecurityAdmin,
+                Username = "user-1",
+                PasswordHash = "test-only",
+                Role = ControllerUserRoles.SecurityAdmin,
                 CreatedAt = DateTime.UtcNow,
             });
             db.Devices.Add(new Device

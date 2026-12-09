@@ -213,6 +213,7 @@ internal sealed class SshHardeningTestFixture : IDisposable
                 Host = Device.IpAddress,
                 Username = Credential.Username,
                 PrivateKeyPem = "unused-test-private-key",
+                HostKeyAlgorithm = Credential.HostKeyAlgorithm,
                 HostKeyFingerprint = HostKeyFingerprint,
             },
         };

@@ -71,9 +71,37 @@ public static class ControllerIdentityExtensions
     public static IApplicationBuilder UseControllerIdentity(this IApplicationBuilder app)
     {
         app.UseAuthentication();
+        app.Use(RequireSameOriginForCookieWrites);
         app.UseMiddleware<AdminApiKeyMiddleware>();
         app.UseAuthorization();
         return app;
+    }
+
+    private static async Task RequireSameOriginForCookieWrites(HttpContext context, RequestDelegate next)
+    {
+        var isCookie = context.User.Identity?.AuthenticationType == ControllerIdentityDefaults.AuthenticationScheme
+                       && context.User.Identity.IsAuthenticated;
+        var isWrite = !HttpMethods.IsGet(context.Request.Method)
+                      && !HttpMethods.IsHead(context.Request.Method)
+                      && !HttpMethods.IsOptions(context.Request.Method)
+                      && !HttpMethods.IsTrace(context.Request.Method);
+        if (isCookie && isWrite)
+        {
+            var crossSite = string.Equals(context.Request.Headers["Sec-Fetch-Site"], "cross-site", StringComparison.OrdinalIgnoreCase);
+            var origin = context.Request.Headers.Origin.ToString();
+            var wrongOrigin = origin.Length > 0
+                              && (!Uri.TryCreate(origin, UriKind.Absolute, out var uri)
+                                  || !string.Equals(uri.Scheme, context.Request.Scheme, StringComparison.OrdinalIgnoreCase)
+                                  || !string.Equals(uri.Authority, context.Request.Host.Value, StringComparison.OrdinalIgnoreCase));
+            if (crossSite || wrongOrigin)
+            {
+                context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                context.Response.Headers.CacheControl = "no-store";
+                await context.Response.WriteAsJsonAsync(new { error = "Cross-origin request rejected" });
+                return;
+            }
+        }
+        await next(context);
     }
 
     private static async Task ValidatePrincipalAsync(CookieValidatePrincipalContext context)

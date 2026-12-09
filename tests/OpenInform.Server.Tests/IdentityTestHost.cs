@@ -76,7 +76,8 @@ internal sealed class IdentityTestHost : IAsyncDisposable
         string path,
         object? body = null,
         bool includeCookie = true,
-        string? legacyKey = null)
+        string? legacyKey = null,
+        string? origin = null)
     {
         using var request = new HttpRequestMessage(method, path);
         if (body is not null)
@@ -85,6 +86,8 @@ internal sealed class IdentityTestHost : IAsyncDisposable
             request.Headers.Add("Cookie", Cookie);
         if (legacyKey is not null)
             request.Headers.Add("X-Api-Key", legacyKey);
+        if (origin is not null)
+            request.Headers.Add("Origin", origin);
         var response = await Client.SendAsync(request);
         CaptureCookie(response);
         return response;

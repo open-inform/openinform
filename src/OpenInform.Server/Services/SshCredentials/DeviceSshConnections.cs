@@ -65,6 +65,7 @@ public sealed class DeviceSshConnections : IDeviceSshConnections
             Port = 22,
             Username = credential.Username,
             PrivateKeyPem = privateKey,
+            HostKeyAlgorithm = credential.HostKeyAlgorithm,
             HostKeyFingerprint = SshHostKeyFingerprint.Parse(credential.HostKeySha256Fingerprint),
             ConnectionTimeout = TimeSpan.FromSeconds(8),
             CommandTimeout = TimeSpan.FromSeconds(20),

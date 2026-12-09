@@ -151,10 +151,10 @@ public class OpenInformDbContext(DbContextOptions options) : DbContext(options)
             v => v.Kind == DateTimeKind.Utc ? v : v.ToUniversalTime(),
             v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
         foreach (var entityType in modelBuilder.Model.GetEntityTypes())
-        foreach (var property in entityType.GetProperties())
-        {
-            if (property.ClrType == typeof(DateTime) || property.ClrType == typeof(DateTime?))
-                property.SetValueConverter(utc);
-        }
+            foreach (var property in entityType.GetProperties())
+            {
+                if (property.ClrType == typeof(DateTime) || property.ClrType == typeof(DateTime?))
+                    property.SetValueConverter(utc);
+            }
     }
 }

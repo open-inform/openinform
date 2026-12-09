@@ -180,6 +180,9 @@ public sealed class SshHardeningOrchestrator(
             job.State = SshHardeningStates.Succeeded;
             job.CurrentStep = SshHardeningSteps.VerifyHardenedAccess;
             job.FailureReason = null;
+            job.Device!.LastPushedSystemCfg = null;
+            job.Device.ProvisionPending = false;
+            job.Device.ProvisionAckPending = false;
             job.CompletedAt = DateTime.UtcNow;
             job.UpdatedAt = job.CompletedAt.Value;
             await db.SaveChangesAsync(CancellationToken.None);

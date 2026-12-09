@@ -82,6 +82,7 @@ public static class AdminEndpoints
         ConfigPushRequest? body,
         OpenInformDbContext db,
         ProvisionService provision,
+        Services.SshHardening.ISshProvisioningPolicy sshPolicy,
         CancellationToken ct)
     {
         if (!MacAddress.TryNormalize(mac, out var normalized))
@@ -92,6 +93,8 @@ public static class AdminEndpoints
             return Results.NotFound();
         if (device.AdoptedAt is null)
             return Results.Conflict(new { error = "Device is not adopted" });
+        if ((await sshPolicy.EvaluateAsync(device.Id, ct)).PreserveHardenedSsh)
+            return Results.Conflict(new { error = "SSH hardening is active; manual configuration pushes are blocked" });
         if (!ProvisionService.IsWellFormedCfgText(body?.SystemCfg)
             || (body!.SwitchportCfg is not null && !ProvisionService.IsWellFormedCfgText(body.SwitchportCfg)))
             return Results.BadRequest(new { error = "Every non-empty, non-comment line must be key=value" });

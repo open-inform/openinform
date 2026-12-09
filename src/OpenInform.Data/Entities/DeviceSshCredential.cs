@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace OpenInform.Data.Entities;
 
 public class DeviceSshCredential
@@ -9,6 +11,7 @@ public class DeviceSshCredential
     public string Username { get; set; } = "";
 
     // Protected with the controller's credential-protection service.
+    [JsonIgnore]
     public string ProtectedPrivateKey { get; set; } = "";
     public string PublicKey { get; set; } = "";
     public string HostKeyAlgorithm { get; set; } = "";

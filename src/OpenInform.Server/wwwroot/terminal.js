@@ -13,8 +13,8 @@ function sendTerminalResize(session) {
     cols: terminal.cols,
     rows: terminal.rows,
     columns: terminal.cols,
-    pixelWidth: Math.max(1, Math.round(terminalContainer.clientWidth)),
-    pixelHeight: Math.max(1, Math.round(terminalContainer.clientHeight)),
+    widthPixels: Math.max(1, Math.round(terminalContainer.clientWidth)),
+    heightPixels: Math.max(1, Math.round(terminalContainer.clientHeight)),
   }));
 }
 
@@ -98,7 +98,7 @@ async function openSshTerminal(mac, ticket) {
     try {
       const message = JSON.parse(event.data);
       if (message.type === "error") {
-        terminalStatus.textContent = message.message || "The controller reported a terminal error.";
+        terminalStatus.textContent = message.error || "The controller reported a terminal error.";
       }
     } catch {
       terminalStatus.textContent = "The controller sent a terminal status message.";
