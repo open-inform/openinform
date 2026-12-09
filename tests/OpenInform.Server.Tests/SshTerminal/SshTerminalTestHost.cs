@@ -124,11 +124,18 @@ internal sealed class SshTerminalTestHost : IAsyncDisposable
         public void Dispose() => _socket?.Dispose();
     }
 
-    public async Task<SshSessionAudit?> AuditAsync()
+    public async Task<SshSessionAudit> AuditAsync(string expectedOutcome)
     {
-        await using var scope = Host.Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<OpenInformDbContext>();
-        return await db.SshSessionAudits.AsNoTracking().SingleOrDefaultAsync();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        while (true)
+        {
+            await using var scope = Host.Services.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<OpenInformDbContext>();
+            var audit = await db.SshSessionAudits.AsNoTracking().SingleOrDefaultAsync(timeout.Token);
+            if (audit?.Outcome == expectedOutcome)
+                return audit;
+            await Task.Delay(10, timeout.Token);
+        }
     }
 
     public async ValueTask DisposeAsync()

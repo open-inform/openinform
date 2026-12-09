@@ -79,7 +79,7 @@ public sealed class SshTerminalEndpointTests
         {
             await Assert.ThrowsAsync<InvalidOperationException>(() => replay.ConnectAsync(TerminalUri(ticket), CancellationToken.None));
         }
-        var audit = await host.AuditAsync();
+        var audit = await host.AuditAsync("connection-failed");
         Assert.NotNull(audit);
         Assert.Equal("connection-failed", audit.Outcome);
         Assert.Equal("user-1", audit.Username);
@@ -103,7 +103,7 @@ public sealed class SshTerminalEndpointTests
         Assert.Equal(secretInput, echoed);
         await socket.SendAsync(new byte[16 * 1024 + 1], WebSocketMessageType.Binary, true, CancellationToken.None);
         Assert.Equal("protocol-error", JsonDocument.Parse(await ReceiveTextAsync(socket)).RootElement.GetProperty("error").GetString());
-        var audit = await host.AuditAsync();
+        var audit = await host.AuditAsync("protocol-error");
         Assert.NotNull(audit);
         Assert.Equal("protocol-error", audit.Outcome);
         Assert.DoesNotContain(Encoding.UTF8.GetString(secretInput), JsonSerializer.Serialize(audit));
@@ -122,7 +122,7 @@ public sealed class SshTerminalEndpointTests
             await socket.ConnectAsync(TerminalUri(await GrantAsync(host)), CancellationToken.None);
             Assert.Equal("idle-timeout", JsonDocument.Parse(await ReceiveTextAsync(socket)).RootElement.GetProperty("error").GetString());
         }
-        Assert.Equal("idle-timeout", (await host.AuditAsync())!.Outcome);
+        Assert.Equal("idle-timeout", (await host.AuditAsync("idle-timeout")).Outcome);
 
         await using var absoluteHost = await SshTerminalTestHost.StartAsync(options =>
         {
@@ -132,7 +132,7 @@ public sealed class SshTerminalEndpointTests
         using var second = absoluteHost.WebSocket();
         await second.ConnectAsync(TerminalUri(await GrantAsync(absoluteHost)), CancellationToken.None);
         Assert.Equal("session-timeout", JsonDocument.Parse(await ReceiveTextAsync(second)).RootElement.GetProperty("error").GetString());
-        Assert.Equal("session-timeout", (await absoluteHost.AuditAsync())!.Outcome);
+        Assert.Equal("session-timeout", (await absoluteHost.AuditAsync("session-timeout")).Outcome);
     }
 
     [Fact]
@@ -188,7 +188,7 @@ public sealed class SshTerminalEndpointTests
         var buffer = new byte[128];
         var result = await socket.ReceiveAsync(buffer, timeout.Token);
         Assert.Equal(WebSocketMessageType.Close, result.MessageType);
-        Assert.Equal("closed", (await host.AuditAsync())!.Outcome);
+        Assert.Equal("closed", (await host.AuditAsync("closed")).Outcome);
     }
 
     private static async Task<string> GrantAsync(SshTerminalTestHost host)
