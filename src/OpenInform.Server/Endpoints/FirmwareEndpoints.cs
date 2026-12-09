@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using OpenInform.Data;
 using OpenInform.Data.Entities;
+using OpenInform.Server.Security;
 using OpenInform.Server.Services;
 
 namespace OpenInform.Server.Endpoints;
@@ -17,10 +18,13 @@ public static class FirmwareEndpoints
     public static void MapFirmwareEndpoints(this IEndpointRouteBuilder app)
     {
         app.MapGet("/dl/firmware-cached/{rawModel}/{version}/{fileName}", DownloadAsync);
-        app.MapGet("/api/firmware/images", ListImagesAsync);
+        app.MapGet("/api/firmware/images", ListImagesAsync)
+            .RequireAuthorization(ControllerIdentityPolicies.Viewer);
 
-        var group = app.MapGroup("/api/devices");
-        group.MapPost("/{mac}/upgrade", RequestUpgradeAsync);
+        var group = app.MapGroup("/api/devices")
+            .RequireAuthorization(ControllerIdentityPolicies.Viewer);
+        group.MapPost("/{mac}/upgrade", RequestUpgradeAsync)
+            .RequireAuthorization(ControllerIdentityPolicies.Operator);
         group.MapGet("/{mac}/upgrade", UpgradeStatusAsync);
     }
 

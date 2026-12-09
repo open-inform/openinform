@@ -3,6 +3,7 @@ using OpenInform.Core.Adoption;
 using OpenInform.Core.Config;
 using OpenInform.Data;
 using OpenInform.Data.Entities;
+using OpenInform.Server.Security;
 using OpenInform.Server.Services;
 
 namespace OpenInform.Server.Endpoints;
@@ -25,20 +26,30 @@ public static class AdminEndpoints
 {
     public static void MapAdminEndpoints(this IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/devices");
+        var group = app.MapGroup("/api/devices")
+            .RequireAuthorization(ControllerIdentityPolicies.Viewer);
         group.MapGet("/", ListDevicesAsync);
         group.MapGet("/{mac}", GetDeviceAsync);
-        group.MapPost("/{mac}/adopt", AdoptDeviceAsync);
-        group.MapPost("/{mac}/provision", ProvisionDeviceAsync);
-        group.MapPut("/{mac}/name", RenameDeviceAsync);
-        group.MapPost("/{mac}/release", ReleaseDeviceAsync);
-        group.MapDelete("/{mac}", RemoveDeviceAsync);
+        group.MapPost("/{mac}/adopt", AdoptDeviceAsync)
+            .RequireAuthorization(ControllerIdentityPolicies.Operator);
+        group.MapPost("/{mac}/provision", ProvisionDeviceAsync)
+            .RequireAuthorization(ControllerIdentityPolicies.Operator);
+        group.MapPut("/{mac}/name", RenameDeviceAsync)
+            .RequireAuthorization(ControllerIdentityPolicies.Operator);
+        group.MapPost("/{mac}/release", ReleaseDeviceAsync)
+            .RequireAuthorization(ControllerIdentityPolicies.Operator);
+        group.MapDelete("/{mac}", RemoveDeviceAsync)
+            .RequireAuthorization(ControllerIdentityPolicies.Operator);
         group.MapGet("/{mac}/config", GetDeviceConfigAsync);
-        group.MapPost("/{mac}/config/push", PushDeviceConfigAsync);
+        group.MapPost("/{mac}/config/push", PushDeviceConfigAsync)
+            .RequireAuthorization(ControllerIdentityPolicies.Operator);
 
-        app.MapGet("/api/settings/autoadopt", GetAutoadoptAsync);
-        app.MapPut("/api/settings/autoadopt", SetAutoadoptAsync);
-        app.MapGet("/api/supported-models", ListSupportedModels);
+        app.MapGet("/api/settings/autoadopt", GetAutoadoptAsync)
+            .RequireAuthorization(ControllerIdentityPolicies.Viewer);
+        app.MapPut("/api/settings/autoadopt", SetAutoadoptAsync)
+            .RequireAuthorization(ControllerIdentityPolicies.Operator);
+        app.MapGet("/api/supported-models", ListSupportedModels)
+            .RequireAuthorization(ControllerIdentityPolicies.Viewer);
     }
 
     /// <summary>The config viewer: what a provision push would contain right now, rendered fresh from site intent.</summary>

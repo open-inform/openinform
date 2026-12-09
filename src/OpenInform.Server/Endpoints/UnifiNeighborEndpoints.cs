@@ -4,6 +4,7 @@ using OpenInform.Core.Adoption;
 using OpenInform.Data;
 using OpenInform.Data.Entities;
 using OpenInform.Server.Configuration;
+using OpenInform.Server.Security;
 using OpenInform.Server.Services;
 using OpenInform.Unifi;
 
@@ -20,10 +21,12 @@ public static class UnifiNeighborEndpoints
 {
     public static void MapUnifiNeighborEndpoints(this IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/unifi-neighbor");
+        var group = app.MapGroup("/api/unifi-neighbor")
+            .RequireAuthorization(ControllerIdentityPolicies.Viewer);
         group.MapGet("/status", GetStatusAsync);
         group.MapGet("/devices", ListDevicesAsync);
-        group.MapPost("/devices/{mac}/move", MoveDeviceAsync);
+        group.MapPost("/devices/{mac}/move", MoveDeviceAsync)
+            .RequireAuthorization(ControllerIdentityPolicies.Operator);
     }
 
     /// <summary>Enabled state plus the neighbor inform URL ("move to UniFi" target), for the GUI.</summary>
