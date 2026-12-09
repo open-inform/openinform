@@ -32,6 +32,10 @@ retain the existing session, and use the rollback decision below.
 Assign one operator and one independent reviewer. Use an isolated management
 network and a canary device with console or other physical recovery available.
 Keep the known-good controller available. Do not test against production.
+For each new model, rehearse its factory-reset and recovery procedure before
+changing SSH policy. Identify trusted and untrusted test sources and every
+management interface; a successful test on another modem or switch does not
+validate this profile.
 
 Prepare a change record containing:
 
@@ -64,6 +68,9 @@ The canary is accepted only when all of these are true:
 8. A rollback drill restores the documented access method without losing
    device management.
 9. Inform/adoption and unrelated device functions remain unchanged.
+10. The device rejects local and remote TCP forwarding, and agent or X11
+    forwarding where supported, while normal command and terminal access
+    remain available.
 
 ## 2. Controller backup and restore rehearsal
 
@@ -265,6 +272,21 @@ disabling, or reboot recovery. Stages C and D remain blocked.
 5. Roll back the firewall rule immediately if controller or recovery access
    is lost.
 
+### Forwarding-policy validation
+
+Do not infer device forwarding policy from the controller broker's lack of a
+forwarding API. Use only a device-profile configuration whose forwarding
+options have been verified for this exact model and firmware.
+
+1. Request local and remote TCP forwarding in separate host-pinned sessions
+   and verify the device rejects both. Test agent and X11 forwarding where
+   the device supports them.
+2. Verify normal noninteractive commands, both recovery paths, and the
+   controller terminal still work.
+3. Restore the previous daemon policy and confirm its behavior if the test
+   fails. Record the exact policy options and connection results before
+   proceeding to password disabling.
+
 ### Stage D: disable passwords and prove persistence
 
 1. Disable password authentication only after Stages B and C pass.
@@ -273,13 +295,17 @@ disabling, or reboot recovery. Stages C and D remain blocked.
 3. Review the generated device configuration for ordinary provisioning. The
    current shared builder emits `sshd.auth.passwd=enabled`; final integration
    must prevent an ordinary provision from silently reversing hardening.
-4. Obtain separate approval and reboot the device once.
-5. Repeat key-only access, source restriction, port exposure, and inform
-   checks.
-6. Restart the controller once. Verify database health, external key access,
+4. Record the persistent paths and configuration-write mechanism for the
+   exact device. Safely reload the daemon and recheck both keys, password
+   rejection, source restriction, forwarding rejection, and inform. A daemon
+   reload does not establish flash or reboot persistence.
+5. Obtain separate approval and reboot the device once.
+6. Repeat key-only access, source restriction, forwarding rejection, port
+   exposure, and inform checks.
+7. Restart the controller once. Verify database health, external key access,
    stable service PID, broker permissions, host-key enforcement, grant
    issuance, and terminal recovery.
-7. Mark the job complete only after all checks pass and logs/audits contain
+8. Mark the job complete only after all checks pass and logs/audits contain
    no secrets or terminal content.
 
 Do not issue concurrent hardening jobs for one device. Do not retry after an
@@ -313,6 +339,7 @@ secrets, or raw command output.
 | Recovery key fails before firewall/password changes | Stop. Do not harden further. Restore the known-good authorized-key set if changed. |
 | Controller loses access after firewall change | Restore the previous verified firewall state using the retained session or console. |
 | Untrusted source retains SSH access | Stop rollout. Restore the previous verified access policy and investigate the rule set. |
+| Forwarding succeeds after applying its restriction | Stop. Restore the previous daemon policy and investigate before disabling passwords. |
 | Password login still works after disabling | Do not mark complete. Determine whether another account or configuration path re-enabled it. |
 | Public-key login fails after password disabling | Use the offline recovery key or console. Restore the last verified SSH policy; do not factory-reset first. |
 | Controller cannot decrypt credentials | Restore the matching external key version from secure backup. Device recovery remains independent. |
