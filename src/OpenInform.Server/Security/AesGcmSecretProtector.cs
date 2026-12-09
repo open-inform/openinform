@@ -193,6 +193,30 @@ public sealed class AesGcmSecretProtector : ISecretProtector
 
     private static byte[] ReadExistingKey(string path)
     {
+        var deadline = DateTime.UtcNow.AddSeconds(2);
+        while (true)
+        {
+            var info = new FileInfo(path);
+            // Another initializer may expose the file before its contents are complete.
+            if (info.LinkTarget is null && info.Length < KeyLength && DateTime.UtcNow < deadline)
+            {
+                Thread.Sleep(10);
+                continue;
+            }
+
+            try
+            {
+                return ReadExistingKeyOnce(path);
+            }
+            catch (IOException) when (DateTime.UtcNow < deadline)
+            {
+                Thread.Sleep(10);
+            }
+        }
+    }
+
+    private static byte[] ReadExistingKeyOnce(string path)
+    {
         var info = new FileInfo(path);
         if (info.LinkTarget is not null || info.Length != KeyLength)
         {

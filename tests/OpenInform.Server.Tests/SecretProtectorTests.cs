@@ -103,4 +103,49 @@ public sealed class SecretProtectorTests
             Directory.Delete(directory, recursive: true);
         }
     }
+
+    [Fact]
+    public async Task IncompleteMasterKeyWaitsForConcurrentWriter()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), $"openinform-secret-tests-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(directory);
+        try
+        {
+            var path = Path.Combine(directory, "ssh-master.key");
+            var options = new FileStreamOptions
+            {
+                Mode = FileMode.CreateNew,
+                Access = FileAccess.Write,
+                Share = FileShare.None,
+            };
+            if (!OperatingSystem.IsWindows())
+            {
+                options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+            }
+
+            using var stream = new FileStream(path, options);
+            var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var pending = Task.Run(() =>
+            {
+                started.SetResult();
+                return AesGcmSecretProtector.FromFile(path);
+            });
+            await started.Task;
+            SpinWait.SpinUntil(() => pending.IsCompleted, TimeSpan.FromMilliseconds(250));
+            Assert.False(pending.IsCompleted);
+
+            var expected = RandomNumberGenerator.GetBytes(32);
+            stream.Write(expected);
+            stream.Flush(flushToDisk: true);
+            stream.Dispose();
+
+            var protector = await pending.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.Equal("secret", protector.Unprotect(protector.Protect("secret")));
+            Assert.Equal(expected, await File.ReadAllBytesAsync(path));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
 }
