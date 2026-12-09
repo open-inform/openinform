@@ -9,10 +9,11 @@ web terminal are integrated separately. The endpoints marked **expected** in
 this document are the integration contract, not a claim that an older release
 already exposes them.
 
-**No live-device hardening is claimed.** U5GMAXO and its Dropbear SSH daemon
-are pending hardware validation. A successful password login, a library unit
-test, or an inform/adoption test does not validate key persistence, firewall
-rules, password disabling, or recovery on that device.
+**No live-device password disabling or network hardening is claimed.** On
+2026-12-09, U5GMAXO firmware 8.0.4.19980 passed the runbook's key-only stage
+with an independent recovery key. Firewall restriction, persistence, password
+disabling, rollback, and reboot recovery remain unvalidated. A library unit
+test or inform/adoption test does not establish hardware support.
 
 The first design uses controller-initiated SSH to a device-owned management
 address. The browser never connects directly to the device. Device SSH must be
@@ -278,8 +279,9 @@ step-up, role changes, TOTP replay, grant replay and binding, host-key changes,
 arbitrary targets, cross-origin WebSockets, disabled features, and secret
 serialization.
 
-No software-only test establishes hardware support. U5GMAXO/Dropbear remains
-pending until the [staged hardening runbook](ssh-hardening-runbook.md) passes
-on an isolated canary, including offline recovery, device reboot, controller
-reboot, and rollback. Record the exact model, firmware, SSH daemon, test
+No software-only test establishes hardware support. Full U5GMAXO/Dropbear
+support remains pending until the [staged hardening runbook](ssh-hardening-runbook.md)
+passes beyond its completed key-only stage, including network restriction,
+persistence, device reboot, controller reboot, and rollback. Record the exact
+model, firmware, SSH daemon, test
 conditions, and result before expanding support.

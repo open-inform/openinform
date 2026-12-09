@@ -6,6 +6,8 @@ public static class DropbearSshCommands
 {
     public const string VerifyRoot = "id -u";
     public const string FirewallChain = "OPENINFORM_SSH";
+    public const string AuthorizedKeysPath = "/etc/dropbear/authorized_keys";
+    private const string AuthorizedKeysDirectory = "/etc/dropbear";
 
     public static readonly IReadOnlyList<string> BackupCommands =
     [
@@ -13,22 +15,23 @@ public static class DropbearSshCommands
         "cat /etc/group",
         "iptables-save",
         "ip6tables-save",
-        "if [ -f /root/.ssh/authorized_keys ]; then cat /root/.ssh/authorized_keys; fi",
+        $"if [ -f {AuthorizedKeysPath} ]; then cat {AuthorizedKeysPath}; fi",
     ];
 
     public static string InstallPublicKey(string normalizedPublicKey)
     {
         var key = SshHardeningInput.NormalizePublicKey(normalizedPublicKey, "publicKey");
-        return "mkdir -p /root/.ssh && chmod 700 /root/.ssh && touch /root/.ssh/authorized_keys && " +
-            "chmod 600 /root/.ssh/authorized_keys && " +
-            $"{{ grep -F -x -q -- '{key}' /root/.ssh/authorized_keys || " +
-            $"printf '%s\\n' '{key}' >> /root/.ssh/authorized_keys; }}";
+        return $"if [ ! -d {AuthorizedKeysDirectory} ]; then mkdir -p {AuthorizedKeysDirectory} && " +
+            $"chmod 700 {AuthorizedKeysDirectory}; fi && touch {AuthorizedKeysPath} && " +
+            $"chmod 600 {AuthorizedKeysPath} && " +
+            $"{{ grep -F -x -q -- '{key}' {AuthorizedKeysPath} || " +
+            $"printf '%s\\n' '{key}' >> {AuthorizedKeysPath}; }}";
     }
 
     public static string RemovePublicKey(string normalizedPublicKey)
     {
         var key = SshHardeningInput.NormalizePublicKey(normalizedPublicKey, "publicKey");
-        return $"if [ -f /root/.ssh/authorized_keys ]; then sed -i '\\|^{key}$|d' /root/.ssh/authorized_keys; fi";
+        return $"if [ -f {AuthorizedKeysPath} ]; then sed -i '\\|^{key}$|d' {AuthorizedKeysPath}; fi";
     }
 
     public static string CheckFirewallAbsent(string tool)

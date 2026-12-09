@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using OpenInform.Data;
 using OpenInform.Data.Entities;
 using OpenInform.Server.Security;
+using OpenInform.Server.Services.SshHardening;
 using OpenInform.Server.Ssh;
 using Renci.SshNet.Common;
 
@@ -78,7 +79,7 @@ public sealed class SshCredentialService
             {
                 result = await _bootstrap.ExecuteAsync(
                     bootstrapRequest,
-                    BuildInstallCommand(generated.PublicKeyOpenSsh),
+                    DropbearSshCommands.InstallPublicKey(generated.PublicKeyOpenSsh),
                     cancellationToken);
             }
             catch (Exception exception) when (IsRemoteFailure(exception, cancellationToken))
@@ -228,13 +229,6 @@ public sealed class SshCredentialService
                 StatusCodes.Status400BadRequest);
         }
     }
-
-    private static string BuildInstallCommand(string publicKey) =>
-        "set -eu; umask 077; home=${HOME:-/root}; " +
-        "mkdir -p \"$home/.ssh\"; chmod 700 \"$home/.ssh\"; " +
-        "touch \"$home/.ssh/authorized_keys\"; chmod 600 \"$home/.ssh/authorized_keys\"; " +
-        $"grep -qxF '{publicKey}' \"$home/.ssh/authorized_keys\" || " +
-        $"printf '%s\\n' '{publicKey}' >> \"$home/.ssh/authorized_keys\"";
 
     private static bool IsRemoteFailure(Exception exception, CancellationToken cancellationToken) =>
         !cancellationToken.IsCancellationRequested && exception is

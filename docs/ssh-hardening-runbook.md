@@ -219,6 +219,23 @@ or operator notes.
    pin, and clean disconnect.
 5. Abort without changing password or firewall settings if either key fails.
 
+Hardware validation record for `U5GMAXO` firmware `8.0.4.19980`, tested
+2026-12-09:
+
+- Dropbear 2025.89 accepted user keys from `/etc/dropbear/authorized_keys`.
+  The account home-directory key file was not accepted by the running daemon.
+- Fresh connections with the OpenInform key and an independently held offline
+  recovery key both succeeded with Ed25519 host-key pinning.
+- Password authentication remained enabled and operational. System
+  configuration, routes, SSH settings, key-file ownership/mode, and every
+  firewall rule were unchanged.
+- Firewall comparison excludes only `iptables-save` timestamp comments and
+  chain traffic counters; it compares all rules.
+
+This validates Stage B only for the exact tested model and firmware. Stages C
+and D remain unvalidated and the executable profile must continue to block
+them.
+
 ### Stage C: restrict network access
 
 1. Apply the verified source-address and interface restriction while keeping

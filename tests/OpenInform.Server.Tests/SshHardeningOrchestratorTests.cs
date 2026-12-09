@@ -155,7 +155,7 @@ public sealed class SshHardeningOrchestratorTests
         Assert.Equal(SshHardeningSteps.InstallDeviceKey, fixture.Job.CurrentStep);
         Assert.Contains("partially installed device key was removed", fixture.Job.FailureReason);
         Assert.Contains(fixture.Bootstrap.Commands, command =>
-            command.StartsWith("if [ -f /root/.ssh/authorized_keys ]; then sed -i", StringComparison.Ordinal));
+            command.StartsWith("if [ -f /etc/dropbear/authorized_keys ]; then sed -i", StringComparison.Ordinal));
         Assert.Equal(0, fixture.Connections.ConnectCount);
         Assert.Null(fixture.Execution.Password);
     }

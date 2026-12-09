@@ -78,7 +78,8 @@ public sealed class SshCredentialEndpointTests
         {
             var publicKey = created.RootElement.GetProperty("publicKey").GetString();
             Assert.StartsWith("ssh-ed25519 ", publicKey, StringComparison.Ordinal);
-            Assert.Contains(publicKey!, api.Bootstrap.LastCommand, StringComparison.Ordinal);
+            var keyParts = publicKey!.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            Assert.Contains($"{keyParts[0]} {keyParts[1]}", api.Bootstrap.LastCommand, StringComparison.Ordinal);
             Assert.True(created.RootElement.GetProperty("active").GetBoolean());
         }
 

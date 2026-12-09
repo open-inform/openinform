@@ -95,6 +95,23 @@ public sealed class SshHardeningValidationTests
     }
 
     [Fact]
+    public void PublicKeyCommands_UseValidatedDropbearPathAndPreserveExistingDirectoryMode()
+    {
+        var install = DropbearSshCommands.InstallPublicKey(SshHardeningTestFixture.DevicePublicKey);
+        var remove = DropbearSshCommands.RemovePublicKey(SshHardeningTestFixture.DevicePublicKey);
+
+        Assert.StartsWith("if [ ! -d /etc/dropbear ]; then", install, StringComparison.Ordinal);
+        Assert.Contains("chmod 700 /etc/dropbear; fi", install, StringComparison.Ordinal);
+        Assert.Contains(DropbearSshCommands.AuthorizedKeysPath, install, StringComparison.Ordinal);
+        Assert.Contains(DropbearSshCommands.AuthorizedKeysPath, remove, StringComparison.Ordinal);
+        Assert.Contains(
+            $"if [ -f {DropbearSshCommands.AuthorizedKeysPath} ]; then cat {DropbearSshCommands.AuthorizedKeysPath}; fi",
+            DropbearSshCommands.BackupCommands);
+        Assert.DoesNotContain("/root/.ssh", install, StringComparison.Ordinal);
+        Assert.DoesNotContain("/root/.ssh", remove, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void FirewallCommands_CoverBothFamiliesAndPreserveEstablishedSsh()
     {
         var commands = DropbearSshCommands.RestrictFirewall("192.0.2.10/32");
