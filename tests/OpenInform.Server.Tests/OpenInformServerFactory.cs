@@ -18,9 +18,11 @@ public class OpenInformServerFactory : WebApplicationFactory<Program>
     public const string AdminApiKey = "test-only-admin-key";
 
     private readonly string _dbPath = Path.Combine(Path.GetTempPath(), $"openinform-server-tests-{Guid.NewGuid():N}.db");
+    private readonly string _testStateDirectory = Path.Combine(Path.GetTempPath(), $"openinform-server-tests-{Guid.NewGuid():N}");
 
     public OpenInformServerFactory()
     {
+        Directory.CreateDirectory(_testStateDirectory);
         // AddOpenInformData reads the connection string from builder.Configuration
         // while Program.cs is registering services, before WebApplicationFactory
         // applies ConfigureAppConfiguration sources. Only environment variables
@@ -28,6 +30,7 @@ public class OpenInformServerFactory : WebApplicationFactory<Program>
         // so per-class values cannot race.
         Environment.SetEnvironmentVariable("Database__Provider", "Sqlite");
         Environment.SetEnvironmentVariable("Database__ConnectionString", $"Data Source={_dbPath}");
+        Environment.SetEnvironmentVariable("Ssh__MasterKeyPath", Path.Combine(_testStateDirectory, "ssh-master.key"));
     }
 
     public new HttpClient CreateClient()
@@ -51,6 +54,7 @@ public class OpenInformServerFactory : WebApplicationFactory<Program>
             config.AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["Admin:ApiKey"] = AdminApiKey,
+                ["Ssh:MasterKeyPath"] = Path.Combine(_testStateDirectory, "ssh-master.key"),
                 ["OpenInform:ControllerUuid"] = ControllerUuid,
                 ["OpenInform:InformUrl"] = InformUrl,
                 ["OpenInform:StunUrl"] = StunUrl,
@@ -65,6 +69,7 @@ public class OpenInformServerFactory : WebApplicationFactory<Program>
         base.Dispose(disposing);
         if (disposing)
         {
+            Environment.SetEnvironmentVariable("Ssh__MasterKeyPath", null);
             try
             {
                 File.Delete(_dbPath);
@@ -72,6 +77,17 @@ public class OpenInformServerFactory : WebApplicationFactory<Program>
             catch (IOException)
             {
                 // Temp DB still held open; the OS temp cleaner will get it.
+            }
+            try
+            {
+                Directory.Delete(_testStateDirectory, recursive: true);
+            }
+            catch (DirectoryNotFoundException)
+            {
+            }
+            catch (IOException)
+            {
+                // The OS temp cleaner will get files still held by a test host.
             }
         }
     }

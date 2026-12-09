@@ -29,6 +29,12 @@ Never commit real values for `Admin:ApiKey`, `NetBox:Token`,
 containing credentials, or authorization headers. Rotate any credential that
 was included in a report or exposed accidentally.
 
+The legacy API key does not replace named users and TOTP step-up for SSH
+grants, terminal access, or hardening. Follow the
+[SSH management security architecture](docs/ssh-management.md) and
+[staged hardening runbook](docs/ssh-hardening-runbook.md). No live
+U5GMAXO/Dropbear hardening validation has been established.
+
 ## Deployment considerations
 
 Keep databases and firmware on persistent storage with access limited to the

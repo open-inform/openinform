@@ -30,6 +30,9 @@ do
 	dotnet publish src/OpenInform.Server -c Release -r "$rid" --self-contained \
 		-p:PublishSingleFile=false \
 		-o "$DIST/$rid"
+	dotnet publish tools/OpenInform.SshBroker.Host -c Release -r "$rid" --self-contained \
+		-p:PublishSingleFile=false \
+		-o "$DIST/$rid"
 
 	cp LICENSE NOTICE THIRD_PARTY_NOTICES.md "$DIST/$rid/"
 	cp -R licenses "$DIST/$rid/"

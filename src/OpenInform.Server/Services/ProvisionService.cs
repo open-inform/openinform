@@ -6,6 +6,7 @@ using OpenInform.Core.Config;
 using OpenInform.Data;
 using OpenInform.Data.Entities;
 using OpenInform.Server.Configuration;
+using OpenInform.Server.Services.SshHardening;
 
 namespace OpenInform.Server.Services;
 
@@ -21,6 +22,7 @@ public sealed class ProvisionService(
     OpenInformDbContext db,
     IOptions<OpenInformOptions> options,
     ControllerIdentityService identity,
+    ISshProvisioningPolicy sshPolicy,
     ILogger<ProvisionService> logger)
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
@@ -38,6 +40,14 @@ public sealed class ProvisionService(
     /// </summary>
     public async Task RecomputeAsync(Device device, CancellationToken ct = default)
     {
+        if ((await sshPolicy.EvaluateAsync(device.Id, ct)).PreserveHardenedSsh)
+        {
+            device.LastPushedSystemCfg = null;
+            device.ProvisionPending = false;
+            device.ProvisionAckPending = false;
+            return;
+        }
+
         var push = await BuildIntendedPushAsync(device, ct);
         if (push is null)
         {
@@ -65,6 +75,9 @@ public sealed class ProvisionService(
     /// </summary>
     public async Task<ProvisionPush?> BuildIntendedPushAsync(Device device, CancellationToken ct = default)
     {
+        if ((await sshPolicy.EvaluateAsync(device.Id, ct)).PreserveHardenedSsh)
+            return null;
+
         var site = await db.Sites
             .Include(s => s.Networks)
             .Include(s => s.WifiNetworks)

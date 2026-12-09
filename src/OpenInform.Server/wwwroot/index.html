@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>OpenInform Controller</title>
+<link rel="stylesheet" href="vendor/xterm.css">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -13,10 +14,20 @@
   <label class="toggle" title="Adopt factory-default devices on first inform, without the Adopt click">
     <input type="checkbox" id="autoadopt"> Auto-adopt new devices
   </label>
+  <span id="identity-status" class="identity-status">not signed in</span>
+  <button id="users-button" type="button" hidden>Users</button>
+  <button id="security-button" type="button" hidden>Security</button>
+  <button id="logout-button" type="button" hidden>Sign out</button>
   <button id="help-models" class="help" title="Supported devices">?</button>
 </header>
 
 <main>
+  <section aria-labelledby="controller-purpose">
+    <h2 id="controller-purpose">Sovereign control of supported Ubiquiti devices</h2>
+    <p>Manage discovery, adoption, configuration, monitoring, and firmware from your own open-source controller. Firmware upgrades run one device at a time per site, use controller-hosted images and checksum metadata, and report progress and failures.</p>
+    <p>SSH administration uses named users, MFA, unique device keys, host-key verification, and session metadata audits. Model-specific hardening remains blocked until its hardware validation passes.</p>
+  </section>
+
   <section>
     <h2>Devices</h2>
     <table id="devices">
@@ -63,16 +74,175 @@
 </main>
 
 <dialog id="auth-dialog">
-  <form id="auth-form">
-    <h3>Admin sign in</h3>
-    <p class="muted">Enter the controller's admin API key. It is kept only for this browser tab's session.</p>
-    <label for="admin-key">Admin API key</label>
-    <input type="password" id="admin-key" class="dialog-field" autocomplete="off" spellcheck="false" required>
-    <p id="auth-error" class="error" role="alert"></p>
+  <h3>Controller sign in</h3>
+  <p class="muted">Use your named controller account. SSH administration requires a SecurityAdmin account with an authenticator.</p>
+  <form id="login-form">
+    <label for="login-username">Username</label>
+    <input id="login-username" class="dialog-field" autocomplete="username" maxlength="64" required>
+    <label for="login-password">Password</label>
+    <input type="password" id="login-password" class="dialog-field" autocomplete="current-password" required>
     <div class="dialog-buttons">
-      <button type="submit">Connect</button>
+      <button type="submit">Sign in</button>
     </div>
   </form>
+  <details id="legacy-auth">
+    <summary>Legacy admin API key</summary>
+    <p class="muted">This option supports existing installations. It cannot authorize SSH administration or TOTP step-up. The key is kept only in memory and is discarded when this page closes.</p>
+    <form id="auth-form">
+      <label for="admin-key">Admin API key</label>
+      <input type="password" id="admin-key" class="dialog-field" autocomplete="off" spellcheck="false" required>
+      <div class="dialog-buttons">
+        <button type="submit">Use API key</button>
+      </div>
+    </form>
+    <form id="bootstrap-form" class="bordered-form">
+      <h4>Create the first controller administrator</h4>
+      <p class="muted">Enter the admin API key above, then create the first SecurityAdmin account. Later user administration uses a named SecurityAdmin account.</p>
+      <label for="bootstrap-username">New username</label>
+      <input id="bootstrap-username" class="dialog-field" autocomplete="username" maxlength="64" required>
+      <label for="bootstrap-password">New password</label>
+      <input type="password" id="bootstrap-password" class="dialog-field" autocomplete="new-password" required>
+      <div class="dialog-buttons">
+        <button type="submit">Create first administrator</button>
+      </div>
+    </form>
+  </details>
+  <p id="auth-error" class="error" role="alert"></p>
+</dialog>
+
+<dialog id="security-dialog">
+  <h3>Account security</h3>
+  <p id="security-identity" class="muted"></p>
+  <p id="totp-status"></p>
+  <button id="totp-enroll-button" type="button">Set up authenticator</button>
+  <div id="totp-enrollment" hidden>
+    <p>Enter this secret in your authenticator as a new time-based code entry. It is shown once here and is not saved by this page.</p>
+    <code id="totp-secret" class="secret-display"></code>
+    <form id="totp-confirm-form">
+      <label for="totp-confirm-code">Six-digit code</label>
+      <input id="totp-confirm-code" class="dialog-field" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required>
+      <div class="dialog-buttons">
+        <button type="submit">Confirm authenticator</button>
+      </div>
+    </form>
+  </div>
+  <p id="security-error" class="error" role="alert"></p>
+  <div class="dialog-buttons">
+    <button type="button" data-close-dialog="security-dialog">Close</button>
+  </div>
+</dialog>
+
+<dialog id="stepup-dialog">
+  <form id="stepup-form">
+    <h3>Confirm SSH administration</h3>
+    <p>Enter a new six-digit authenticator code. Successful verification authorizes SSH administration for five minutes.</p>
+    <label for="stepup-code">Six-digit code</label>
+    <input id="stepup-code" class="dialog-field" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required>
+    <p id="stepup-error" class="error" role="alert"></p>
+    <div class="dialog-buttons">
+      <button type="submit">Verify</button>
+      <button id="stepup-cancel" type="button">Cancel</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="users-dialog">
+  <h3>Controller users</h3>
+  <div class="table-scroll">
+    <table id="users-table">
+      <thead><tr><th>Username</th><th>Role</th><th>Authenticator</th><th>Last login</th><th>Status</th></tr></thead>
+      <tbody id="users-body"></tbody>
+    </table>
+  </div>
+  <form id="user-form" class="bordered-form">
+    <h4>Create user</h4>
+    <label for="new-username">Username</label>
+    <input id="new-username" class="dialog-field" autocomplete="off" maxlength="64" required>
+    <label for="new-password">Temporary password</label>
+    <input type="password" id="new-password" class="dialog-field" autocomplete="new-password" required>
+    <label for="new-role">Role</label>
+    <select id="new-role" class="dialog-field">
+      <option value="Viewer">Viewer</option>
+      <option value="Operator">Operator</option>
+      <option value="SecurityAdmin">SecurityAdmin</option>
+    </select>
+    <div class="dialog-buttons"><button type="submit">Create user</button></div>
+  </form>
+  <p id="users-error" class="error" role="alert"></p>
+  <div class="dialog-buttons">
+    <button type="button" data-close-dialog="users-dialog">Close</button>
+  </div>
+</dialog>
+
+<dialog id="ssh-dialog" class="wide-dialog">
+  <h3 id="ssh-title">Device SSH</h3>
+  <p class="validation-warning"><strong>Hardware validation pending.</strong> U5GMAXO firmware 8.0.4.19980 is blocked from hardening until hardware and persistence validation pass. Other models require their own validated profile. A queued job has not changed the device, and a controller success report is not independent hardware validation.</p>
+  <p id="ssh-error" class="error" role="alert"></p>
+
+  <section class="dialog-section">
+    <h4>Credential status</h4>
+    <div id="ssh-credential-status" class="status-grid">Loading...</div>
+    <div class="dialog-buttons left-buttons">
+      <button id="ssh-revoke-button" type="button" class="danger" hidden>Revoke credential</button>
+    </div>
+  </section>
+
+  <section class="dialog-section">
+    <h4>Host-key observation and enrollment</h4>
+    <p class="muted">Observe the host key, verify its fingerprint through an independent channel, then enroll a unique device key. The existing password is used once and is not stored by this page.</p>
+    <button id="ssh-observe-button" type="button">Observe host key</button>
+    <div id="ssh-observation" class="status-grid" hidden></div>
+    <form id="ssh-enroll-form" class="bordered-form">
+      <label for="ssh-username">Device SSH username</label>
+      <input id="ssh-username" class="dialog-field" value="admin" maxlength="64" required>
+      <label for="ssh-bootstrap-password">Current device SSH password</label>
+      <input type="password" id="ssh-bootstrap-password" class="dialog-field" autocomplete="off" required>
+      <label class="check-field"><input type="checkbox" id="ssh-host-key-confirmed" required> I independently verified the observed algorithm and fingerprint.</label>
+      <div class="dialog-buttons"><button type="submit">Enroll device key</button></div>
+    </form>
+  </section>
+
+  <section class="dialog-section">
+    <h4>Staged hardening</h4>
+    <p class="muted">The recovery value must be a public key whose private key is held offline. Password access is disabled only after both new keys and firewall restrictions verify successfully.</p>
+    <form id="hardening-plan-form" class="inline-form">
+      <label for="controller-cidr">Controller source CIDR</label>
+      <input id="controller-cidr" placeholder="192.0.2.10/32" required>
+      <button type="submit">Check dry-run plan</button>
+    </form>
+    <div id="hardening-plan" class="plan-result" hidden></div>
+    <form id="hardening-start-form" class="bordered-form">
+      <label for="recovery-public-key">Offline recovery public key</label>
+      <textarea id="recovery-public-key" rows="3" spellcheck="false" required></textarea>
+      <label for="hardening-password">Current device SSH password</label>
+      <input type="password" id="hardening-password" class="dialog-field" autocomplete="off" required>
+      <div class="dialog-buttons"><button id="hardening-start-button" type="submit" disabled>Start staged hardening</button></div>
+    </form>
+    <div id="hardening-job" class="job-status">No job loaded.</div>
+    <button id="hardening-cancel-button" type="button" class="danger" hidden>Cancel active job</button>
+  </section>
+
+  <section class="dialog-section">
+    <h4>Root terminal</h4>
+    <p class="muted">Opening a terminal requires SecurityAdmin, fresh TOTP verification, and an active enrolled credential. The browser connects only to OpenInform over secure WebSocket.</p>
+    <form id="terminal-grant-form" class="inline-form">
+      <label for="terminal-reason">Access reason</label>
+      <input id="terminal-reason" maxlength="256" required>
+      <button type="submit">Open terminal</button>
+    </form>
+  </section>
+  <div class="dialog-buttons">
+    <button id="ssh-close-button" type="button">Close</button>
+  </div>
+</dialog>
+
+<dialog id="terminal-dialog" class="terminal-dialog">
+  <h3 id="terminal-title">Device terminal</h3>
+  <p id="terminal-status" class="muted">Connecting...</p>
+  <div id="terminal-container" aria-label="Device terminal"></div>
+  <div class="dialog-buttons">
+    <button id="terminal-close-button" type="button">Close terminal</button>
+  </div>
 </dialog>
 
 <dialog id="config-dialog">
@@ -87,7 +257,7 @@
   </div>
   <div class="dialog-buttons">
     <button id="cfg-push">Push once</button>
-    <button onclick="document.getElementById('config-dialog').close()">Close</button>
+    <button type="button" data-close-dialog="config-dialog">Close</button>
   </div>
 </dialog>
 
@@ -104,13 +274,19 @@
     </tbody>
   </table>
   <div class="dialog-buttons">
-    <button onclick="document.getElementById('models-dialog').close()">Close</button>
+    <button type="button" data-close-dialog="models-dialog">Close</button>
   </div>
 </dialog>
 
 <footer class="muted">auto-refresh every 5 s |
   <a href="https://github.com/open-inform/openinform">Source</a> |
   <a href="https://www.gnu.org/licenses/agpl-3.0.html">AGPL-3.0-only</a>; provided without warranty.</footer>
+<script src="vendor/xterm.js"></script>
+<script src="vendor/addon-attach.js"></script>
+<script src="vendor/addon-fit.js"></script>
+<script src="auth.js"></script>
+<script src="terminal.js"></script>
+<script src="ssh.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

@@ -6,6 +6,10 @@ using OpenInform.NetBox;
 using OpenInform.Server.Configuration;
 using OpenInform.Server.Endpoints;
 using OpenInform.Server.Services;
+using OpenInform.Server.Services.Identity;
+using OpenInform.Server.Services.SshCredentials;
+using OpenInform.Server.Services.SshHardening;
+using OpenInform.Server.Services.SshTerminal;
 using OpenInform.Unifi;
 using OpenInform.Unifi.Mongo;
 
@@ -14,6 +18,10 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddOpenApi();
 builder.Services.AddOpenInformData(builder.Configuration);
 builder.Services.AddOpenInformNetBox(builder.Configuration);
+builder.Services.AddSshCredentialManagement(builder.Configuration);
+builder.Services.AddControllerIdentity();
+builder.Services.AddSshHardening();
+builder.Services.AddSshTerminal(builder.Configuration);
 builder.Services.Configure<AdminOptions>(builder.Configuration.GetSection(AdminOptions.SectionName));
 builder.Services.Configure<OpenInformOptions>(builder.Configuration.GetSection(OpenInformOptions.SectionName));
 builder.Services.Configure<FirmwareOptions>(builder.Configuration.GetSection(FirmwareOptions.SectionName));
@@ -23,7 +31,7 @@ builder.Services.AddSingleton<AdoptionStateMachine>();
 builder.Services.AddSingleton<AdoptionIntentStore>();
 builder.Services.AddSingleton<FirmwareCatalog>();
 builder.Services.AddScoped<InformService>();
-builder.Services.AddScoped<ControllerIdentityService>();
+builder.Services.AddScoped<OpenInform.Server.Services.ControllerIdentityService>();
 builder.Services.AddScoped<ProvisionService>();
 builder.Services.AddScoped<FirmwareUpgradeService>();
 builder.Services.AddScoped<RuntimeSettings>();
@@ -53,8 +61,10 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
 }
 
+app.UseSecurityHeaders();
 app.UseHttpsRedirection();
-app.UseMiddleware<AdminApiKeyMiddleware>();
+app.UseWebSockets();
+app.UseControllerIdentity();
 
 // The minimal admin GUI: static files from wwwroot, index.html at /.
 app.UseDefaultFiles();
@@ -74,6 +84,10 @@ app.MapDeviceEndpoints();
 app.MapFirmwareEndpoints();
 app.MapAdminEndpoints();
 app.MapUnifiNeighborEndpoints();
+app.MapIdentityEndpoints();
+app.MapSshCredentialEndpoints();
+app.MapSshHardeningEndpoints();
+app.MapSshTerminalEndpoints();
 
 app.Run();
 

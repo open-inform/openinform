@@ -103,8 +103,8 @@ public class UnifiNeighborFlowTests(UnifiNeighborServerFactory factory) : IClass
     {
         using var client = factory.CreateClient();
         const string mac = "1c:6a:1b:10:02:36";
-        const string targetUrl = "http://10.200.2.1:8081/inform";
-        factory.Neighbor.Devices.Add(AdoptedNeighbor(mac) with { InformIp = "fe80::2e0:67ff:fe2e:bc61" });
+        const string targetUrl = "http://198.51.100.61:8081/inform";
+        factory.Neighbor.Devices.Add(AdoptedNeighbor(mac) with { InformIp = "2001:db8::61" });
 
         var move = await client.PostAsJsonAsync($"/api/unifi-neighbor/devices/{mac}/move", new { informUrl = targetUrl });
 
@@ -118,13 +118,13 @@ public class UnifiNeighborFlowTests(UnifiNeighborServerFactory factory) : IClass
     {
         using var client = factory.CreateClient();
         const string mac = "1c:6a:1b:10:02:37";
-        factory.Neighbor.Devices.Add(AdoptedNeighbor(mac) with { InformIp = "fe80::2e0:67ff:fe2e:bc61" });
+        factory.Neighbor.Devices.Add(AdoptedNeighbor(mac) with { InformIp = "2001:db8::61" });
 
         var move = await client.PostAsync($"/api/unifi-neighbor/devices/{mac}/move", content: null);
 
         Assert.Equal(HttpStatusCode.Accepted, move.StatusCode);
         var call = Assert.Single(factory.ControllerApi.Calls, c => c.Mac == mac);
-        Assert.Equal("http://[fe80::2e0:67ff:fe2e:bc61]:8080/inform", call.InformUrl);
+        Assert.Equal("http://[2001:db8::61]:8080/inform", call.InformUrl);
     }
 
     [Fact]
