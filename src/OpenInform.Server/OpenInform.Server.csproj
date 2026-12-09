@@ -17,6 +17,7 @@
     <ProjectReference Include="..\OpenInform.Core\OpenInform.Core.csproj" />
     <ProjectReference Include="..\OpenInform.Data\OpenInform.Data.csproj" />
     <ProjectReference Include="..\OpenInform.NetBox\OpenInform.NetBox.csproj" />
+    <ProjectReference Include="..\OpenInform.SshBroker\OpenInform.SshBroker.csproj" />
     <ProjectReference Include="..\OpenInform.Unifi\OpenInform.Unifi.csproj" />
   </ItemGroup>
 

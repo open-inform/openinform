@@ -602,7 +602,14 @@
           "OpenInform.Core": "[1.0.0, )",
           "OpenInform.Data": "[1.0.0, )",
           "OpenInform.NetBox": "[1.0.0, )",
+          "OpenInform.SshBroker": "[1.0.0, )",
           "OpenInform.Unifi": "[1.0.0, )",
+          "SSH.NET": "[2026.0.1, )"
+        }
+      },
+      "openinform.sshbroker": {
+        "type": "Project",
+        "dependencies": {
           "SSH.NET": "[2026.0.1, )"
         }
       },
