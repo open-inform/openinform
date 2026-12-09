@@ -236,6 +236,23 @@ This validates Stage B only for the exact tested model and firmware. Stages C
 and D remain unvalidated and the executable profile must continue to block
 them.
 
+Additional daemon-reload and rollback validation on the same model, firmware,
+and date:
+
+- Removing only the OpenInform key preserved fresh recovery-key and password
+  sessions, and that removed key was rejected. Restoring the exact backup
+  recovered both key-only sessions.
+- Terminating the verified listener caused `inittab` to respawn Dropbear
+  without a fallback. The replacement listener retained the pinned host keys
+  and remained stable on a later check; both keys and password authentication
+  succeeded again.
+- System configuration, routes, SSH settings, key-file metadata, and every
+  firewall rule remained unchanged. No `cfgmtd` write or reboot was performed.
+
+This validates authorized-key rollback and persistence across a daemon reload.
+It does not validate flash/reboot persistence, network restriction, password
+disabling, or reboot recovery. Stages C and D remain blocked.
+
 ### Stage C: restrict network access
 
 1. Apply the verified source-address and interface restriction while keeping

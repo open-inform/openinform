@@ -85,7 +85,7 @@ public sealed class DropbearSshProfileResolver : ISshHardeningProfileResolver
             CandidateModel,
             CandidateFirmware,
             hardwareValidated: false,
-            "Key installation and fresh key-only recovery are hardware-validated; firewall ordering, daemon reload, persistence, rollback, and reboot recovery still require hardware validation.",
+            "Key installation, fresh key-only recovery, authorized-key rollback, and daemon reload are hardware-validated; firewall ordering, flash/reboot persistence, password disabling, and reboot recovery still require hardware validation.",
             new DropbearSystemCfgAdapter());
     }
 }

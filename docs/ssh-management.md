@@ -11,8 +11,9 @@ already exposes them.
 
 **No live-device password disabling or network hardening is claimed.** On
 2026-12-09, U5GMAXO firmware 8.0.4.19980 passed the runbook's key-only stage
-with an independent recovery key. Firewall restriction, persistence, password
-disabling, rollback, and reboot recovery remain unvalidated. A library unit
+with an independent recovery key. Authorized-key rollback and daemon-reload
+persistence also passed. Firewall restriction, flash/reboot persistence,
+password disabling, and reboot recovery remain unvalidated. A library unit
 test or inform/adoption test does not establish hardware support.
 
 The first design uses controller-initiated SSH to a device-owned management
@@ -281,7 +282,7 @@ serialization.
 
 No software-only test establishes hardware support. Full U5GMAXO/Dropbear
 support remains pending until the [staged hardening runbook](ssh-hardening-runbook.md)
-passes beyond its completed key-only stage, including network restriction,
-persistence, device reboot, controller reboot, and rollback. Record the exact
-model, firmware, SSH daemon, test
+passes beyond its completed key-only and daemon-reload stages, including
+network restriction, flash/reboot persistence, device reboot, and controller
+reboot. Record the exact model, firmware, SSH daemon, test
 conditions, and result before expanding support.
