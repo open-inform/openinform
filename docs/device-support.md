@@ -10,6 +10,8 @@ captures evidence before adoption, and verifies migration and firmware, see the
 [device onboarding cookbook](device-onboarding-cookbook.md). Use both guides
 when adding configuration support: the cookbook establishes the hardware
 baseline, and this guide turns reviewed evidence into a safe model profile.
+For the design-only U5G mobile handoff analysis and its remaining hardware
+acceptance work, see [U5G Primary Internet passthrough](u5g-passthrough.md).
 
 ## What to collect
 
