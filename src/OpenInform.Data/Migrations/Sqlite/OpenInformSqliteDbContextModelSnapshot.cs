@@ -242,6 +242,113 @@ namespace OpenInform.Data.Migrations.Sqlite
                     b.ToTable("DeviceSshCredentials");
                 });
 
+            modelBuilder.Entity("OpenInform.Data.Entities.DeviceUplink", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("AcknowledgedMode")
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Apn")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("AuthType")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("DesiredMode")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("DeviceId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("FailoverTunnelAddress")
+                        .IsRequired()
+                        .HasMaxLength(45)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("FailoverTunnelNetmask")
+                        .IsRequired()
+                        .HasMaxLength(45)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Iccid")
+                        .HasMaxLength(22)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("InformUrl")
+                        .HasMaxLength(512)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("InterfaceName")
+                        .IsRequired()
+                        .HasMaxLength(15)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("LastGeneration")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("LeaseAddress")
+                        .HasMaxLength(45)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("LeaseEvent")
+                        .HasMaxLength(16)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("LeaseGateway")
+                        .HasMaxLength(45)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("LeasePrefixLength")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Password")
+                        .HasMaxLength(256)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PdpType")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PendingInformUrl")
+                        .HasMaxLength(512)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("RecoveryInformUrl")
+                        .HasMaxLength(512)
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("Roaming")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Username")
+                        .HasMaxLength(256)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DeviceId")
+                        .IsUnique();
+
+                    b.HasIndex("InterfaceName")
+                        .IsUnique();
+
+                    b.ToTable("DeviceUplinks");
+                });
+
             modelBuilder.Entity("OpenInform.Data.Entities.FirmwareUpgrade", b =>
                 {
                     b.Property<int>("Id")
@@ -516,6 +623,33 @@ namespace OpenInform.Data.Migrations.Sqlite
                     b.ToTable("SshSessionAudits");
                 });
 
+            modelBuilder.Entity("OpenInform.Data.Entities.UplinkEventDelivery", b =>
+                {
+                    b.Property<string>("DeliveryId")
+                        .HasMaxLength(128)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("BodySha256")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("Generation")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("InterfaceName")
+                        .IsRequired()
+                        .HasMaxLength(15)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("ReceivedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("DeliveryId");
+
+                    b.ToTable("UplinkEventDeliveries");
+                });
+
             modelBuilder.Entity("OpenInform.Data.Entities.WifiNetwork", b =>
                 {
                     b.Property<int>("Id")
@@ -570,6 +704,17 @@ namespace OpenInform.Data.Migrations.Sqlite
                     b.HasOne("OpenInform.Data.Entities.Device", "Device")
                         .WithOne()
                         .HasForeignKey("OpenInform.Data.Entities.DeviceSshCredential", "DeviceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Device");
+                });
+
+            modelBuilder.Entity("OpenInform.Data.Entities.DeviceUplink", b =>
+                {
+                    b.HasOne("OpenInform.Data.Entities.Device", "Device")
+                        .WithOne()
+                        .HasForeignKey("OpenInform.Data.Entities.DeviceUplink", "DeviceId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 

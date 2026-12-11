@@ -10,8 +10,9 @@ captures evidence before adoption, and verifies migration and firmware, see the
 [device onboarding cookbook](device-onboarding-cookbook.md). Use both guides
 when adding configuration support: the cookbook establishes the hardware
 baseline, and this guide turns reviewed evidence into a safe model profile.
-For the design-only U5G mobile handoff analysis and its remaining hardware
+For the simulation-only U5G mobile handoff profile and its remaining hardware
 acceptance work, see [U5G Primary Internet passthrough](u5g-passthrough.md).
+The downstream lease-delivery contract is in [Uplink lease events](uplink-events.md).
 
 ## What to collect
 
@@ -110,9 +111,11 @@ Edit `src/OpenInform.Core/Config/DeviceModelProfile.cs`:
 
 1. Key the entry by the captured `model_display`, with a `model` alias only
    when justified by the samples.
-2. Choose `SwitchFastapply`, `SwitchLegacy`, or `AccessPoint` from observed
-   behavior. `SwitchLegacy` currently documents an uncaptured family and is
-   not evidence of support.
+2. Choose `SwitchFastapply`, `SwitchLegacy`, `AccessPoint`, or
+   `MobileBroadband` from observed behavior. `SwitchLegacy` currently documents
+   an uncaptured family and is not evidence of support. `MobileBroadband`
+   remains simulation-only until its official provisioning exchange is captured
+   and the hardware checklist passes.
 3. Transcribe the complete ordered port layout and per-port PoE flags.
 4. For an AP, capture each radio's index, PHY and device names, antenna gain,
    IEEE mode, band, and radio-specific lines.

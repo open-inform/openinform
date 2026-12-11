@@ -17,6 +17,9 @@ public enum DeviceModelKind
 
     /// <summary>madwifi-driver access point (aaa.N + wireless.N per VAP).</summary>
     AccessPoint,
+
+    /// <summary>Mobile broadband router with a bridge and mbb section.</summary>
+    MobileBroadband,
 }
 
 public sealed record SwitchPortProfile(int Idx, string Name)
@@ -118,7 +121,24 @@ public sealed record DeviceModelProfile(
         // pushing switch.port.N.poe to this model is what sent the test unit
         // dark (2026-09-21, cause not proven but the only structural delta).
         ["USM25G8"] = UswFlex25G8,
+
+        // Simulation-only profile derived from the U5G configuration and controller path.
+        ["U5G-Max-Outdoor"] = U5gMaxOutdoor,
+        ["U5GMAXO"] = U5gMaxOutdoor,
     };
+
+    private static DeviceModelProfile U5gMaxOutdoor => new(
+        "U5G-Max-Outdoor",
+        DeviceModelKind.MobileBroadband,
+        CountryCode: null,
+        Ports: [],
+        Radios: [],
+        Etherlight: false,
+        Rps: false,
+        Lcm: false,
+        SwitchAclComment: false,
+        SshIfname: "br0",
+        UplinkIfname: "br0");
 
     private static DeviceModelProfile UswFlex25G8P => new(
         "USM25G8P",

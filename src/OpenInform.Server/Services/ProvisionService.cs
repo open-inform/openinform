@@ -88,6 +88,9 @@ public sealed class ProvisionService(
             return null;
         }
 
+        var uplink = await db.DeviceUplinks
+            .SingleOrDefaultAsync(u => u.DeviceId == device.Id, ct);
+
         var users = await db.AdminUsers.AsNoTracking()
             .Where(u => u.PasswordHashCrypt != null)
             .OrderBy(u => u.Id)
@@ -114,8 +117,21 @@ public sealed class ProvisionService(
             Networks = site.Networks,
             WifiNetworks = site.WifiNetworks,
             PortOverrides = ParsePortOverrides(device.PortOverridesJson),
-            SyslogIp = ControllerHost(),
+            SyslogIp = ControllerHost(uplink?.InformUrl ?? options.Value.InformUrl),
             SyslogEncryptionKey = device.AuthkeyHex, // scrubbed in fixtures; placeholder
+            MobileBroadband = uplink is null ? null : new MobileBroadbandIntent
+            {
+                Mode = uplink.DesiredMode,
+                FailoverTunnelAddress = uplink.FailoverTunnelAddress,
+                FailoverTunnelNetmask = uplink.FailoverTunnelNetmask,
+                Apn = uplink.Apn,
+                Iccid = uplink.Iccid,
+                AuthType = uplink.AuthType,
+                PdpType = uplink.PdpType,
+                Username = uplink.Username,
+                Password = uplink.Password,
+                Roaming = uplink.Roaming,
+            },
         };
 
         var result = SystemCfgBuilder.Build(device, ctx);
@@ -154,7 +170,7 @@ public sealed class ProvisionService(
     /// keep the reported value forever one behind and the push loop would
     /// never converge (observed on hardware 2026-09-21).
     /// </summary>
-    public InformDecision.SetParam? BuildPushDecision(Device device)
+    public InformDecision.SetParam? BuildPushDecision(Device device, string? informUrl = null)
     {
         if (!device.ProvisionPending || device.ProvisionAckPending || device.LastPushedSystemCfg is null)
             return null;
@@ -178,6 +194,7 @@ public sealed class ProvisionService(
             LedEnabled = true,
             StunUrl = options.Value.StunUrl,
             MgmtUrl = options.Value.MgmtUrl,
+            InformUrl = informUrl ?? options.Value.InformUrl,
         }.Build();
 
         return new InformDecision.SetParam(
@@ -192,20 +209,22 @@ public sealed class ProvisionService(
     /// Records the cfgversion the device just reported. When it matches the
     /// version of the push we are waiting on, both sides are in sync again.
     /// </summary>
-    public void Acknowledge(Device device, string? reportedCfgVersion)
+    public bool Acknowledge(Device device, string? reportedCfgVersion)
     {
-        if (device.ProvisionAckPending
-            && reportedCfgVersion is not null
-            && device.CfgVersion == reportedCfgVersion)
+        if (!device.ProvisionAckPending
+            || reportedCfgVersion is null
+            || device.CfgVersion != reportedCfgVersion)
         {
-            device.ProvisionAckPending = false;
-            device.ProvisionPending = false;
+            return false;
         }
+
+        device.ProvisionAckPending = false;
+        device.ProvisionPending = false;
+        return true;
     }
 
-    private string ControllerHost()
+    private static string ControllerHost(string? informUrl)
     {
-        var informUrl = options.Value.InformUrl;
         return Uri.TryCreate(informUrl, UriKind.Absolute, out var uri) ? uri.Host : informUrl ?? "";
     }
 

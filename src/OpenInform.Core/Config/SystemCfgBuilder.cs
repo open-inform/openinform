@@ -37,6 +37,8 @@ public static class SystemCfgBuilder
         var profile = DeviceModelProfile.ForModel(device.ModelDisplay) ?? DeviceModelProfile.ForModel(device.Model);
         if (profile is null)
             return null;
+        if (profile.Kind == DeviceModelKind.MobileBroadband)
+            return BuildMobileBroadband(ctx);
 
         var lines = new List<string>(512);
         EmitUnifi(lines, ctx, profile);
@@ -176,6 +178,118 @@ public static class SystemCfgBuilder
             lines.Add($"ntpclient.{i + 1}.status=enabled");
             lines.Add($"ntpclient.{i + 1}.server={ctx.NtpServers[i]}");
         }
+    }
+
+    private static ProvisionResult? BuildMobileBroadband(ProvisionContext ctx)
+    {
+        var mobile = ctx.MobileBroadband;
+        if (mobile is null)
+            return null;
+        if (!MobileNetworkModes.IsValid(mobile.Mode))
+            throw new NotSupportedException($"Unsupported mobile network mode: {mobile.Mode}");
+        if (mobile.Mode == MobileNetworkModes.Failover
+            && (string.IsNullOrWhiteSpace(mobile.FailoverTunnelAddress)
+                || string.IsNullOrWhiteSpace(mobile.FailoverTunnelNetmask)))
+        {
+            throw new InvalidOperationException("Failover mode requires tunnel addressing");
+        }
+
+        var lines = new List<string>(128);
+        lines.Add("# bridge");
+        lines.Add("bridge.status=enabled");
+        lines.Add("bridge.1.devname=br0");
+        lines.Add("bridge.1.fd=1");
+        lines.Add("bridge.1.stp.status=disabled");
+        lines.Add("bridge.1.port.1.devname=eth0");
+
+        lines.Add("# dhcpc");
+        lines.Add("dhcpc.status=enabled");
+        lines.Add("dhcpc.1.status=enabled");
+        lines.Add("dhcpc.1.devname=br0");
+
+        lines.Add("# mbb");
+        lines.Add("mbb.status=enabled");
+        lines.Add("mbb.primary_slot=1");
+        lines.Add("mbb.1.status=enabled");
+        lines.Add($"mbb.1.apn={mobile.Apn}");
+        lines.Add($"mbb.1.auth_type={mobile.AuthType}");
+        if (mobile.Iccid is not null)
+            lines.Add($"mbb.1.iccid={mobile.Iccid}");
+        if (mobile.Password is not null)
+            lines.Add($"mbb.1.password={mobile.Password}");
+        lines.Add($"mbb.1.pdp_type={mobile.PdpType}");
+        lines.Add($"mbb.1.roaming={(mobile.Roaming ? "1" : "0")}");
+        if (mobile.Username is not null)
+            lines.Add($"mbb.1.username={mobile.Username}");
+        if (mobile.Mode == MobileNetworkModes.Failover)
+        {
+            lines.Add($"mbb.gre.tunnel.ip={mobile.FailoverTunnelAddress}");
+            lines.Add($"mbb.gre.tunnel.netmask={mobile.FailoverTunnelNetmask}");
+        }
+        lines.Add($"mbb.mode={mobile.Mode}");
+
+        lines.Add("# netconf");
+        lines.Add("netconf.status=enabled");
+        EmitMobileNetconf(lines, 1, "br0", promisc: false);
+        EmitMobileNetconf(lines, 2, "eth0", promisc: true);
+
+        lines.Add("# ntpclient");
+        lines.Add("ntpclient.status=enabled");
+        for (var i = 0; i < ctx.NtpServers.Count; i++)
+        {
+            lines.Add($"ntpclient.{i + 1}.status=enabled");
+            lines.Add($"ntpclient.{i + 1}.server={ctx.NtpServers[i]}");
+        }
+
+        lines.Add("# resolv");
+        lines.Add("resolv.status=enabled");
+        lines.Add("resolv.nameserver.1.status=disabled");
+        lines.Add("resolv.nameserver.2.status=disabled");
+        lines.Add("# route");
+        lines.Add("route.status=enabled");
+
+        lines.Add("# sshd");
+        lines.Add("sshd.status=enabled");
+        lines.Add("sshd.auth.passwd=enabled");
+        lines.Add("sshd.1.status=enabled");
+        lines.Add("sshd.1.ifname=br0");
+
+        if (ctx.SyslogIp is not null)
+        {
+            lines.Add("# syslog");
+            lines.Add("syslog.status=enabled");
+            lines.Add("syslog.level=7");
+            lines.Add($"syslog.remote.ip={ctx.SyslogIp}");
+            lines.Add($"syslog.remote.port={ctx.SyslogPort.ToString(CultureInfo.InvariantCulture)}");
+            lines.Add("syslog.remote.status=enabled");
+            lines.Add($"syslog.remote.encrypt={(ctx.SyslogEncryptionKey is null ? "disabled" : "enabled")}");
+            if (ctx.SyslogEncryptionKey is not null)
+                lines.Add($"syslog.remote.key={ctx.SyslogEncryptionKey}");
+            lines.Add($"netconsole.host={ctx.SyslogIp}");
+            lines.Add($"netconsole.port={ctx.SyslogPort.ToString(CultureInfo.InvariantCulture)}");
+            lines.Add("netconsole.status=enabled");
+        }
+
+        lines.Add("# system");
+        lines.Add($"system.timezone={ctx.Timezone}");
+        lines.Add($"locale.timezone={ctx.Timezone}");
+        EmitUnifi(lines, ctx, DeviceModelProfile.ForModel("U5GMAXO")!);
+        EmitUsers(lines, ctx);
+        lines.Add("# vlan");
+        lines.Add("vlan.status=disabled");
+
+        return new ProvisionResult(string.Join('\n', lines) + '\n', null);
+    }
+
+    private static void EmitMobileNetconf(List<string> lines, int index, string deviceName, bool promisc)
+    {
+        lines.Add($"netconf.{index}.status=enabled");
+        lines.Add($"netconf.{index}.devname={deviceName}");
+        lines.Add($"netconf.{index}.ip=0.0.0.0");
+        lines.Add($"netconf.{index}.autoip.status=disabled");
+        if (promisc)
+            lines.Add($"netconf.{index}.promisc=enabled");
+        lines.Add($"netconf.{index}.up=enabled");
     }
 
     // ------------------------------------------------------------------
