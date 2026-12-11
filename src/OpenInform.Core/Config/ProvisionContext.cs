@@ -186,6 +186,7 @@ public sealed record ProvisionContext
     // --- AP mesh VAPs (element/uplink), not derivable from site intent ---
     public IReadOnlyList<MeshVapIntent> MeshVaps { get; init; } = [];
 
-    /// <summary>Captured per-device AP intent; overrides site-wide AP rendering.</summary>
     public ApMigrationProfile? ApMigrationProfile { get; init; }
+
+    public MobileBroadbandIntent? MobileBroadband { get; init; }
 }

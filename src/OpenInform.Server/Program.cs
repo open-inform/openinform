@@ -24,6 +24,7 @@ builder.Services.AddSshHardening();
 builder.Services.AddSshTerminal(builder.Configuration);
 builder.Services.Configure<AdminOptions>(builder.Configuration.GetSection(AdminOptions.SectionName));
 builder.Services.Configure<OpenInformOptions>(builder.Configuration.GetSection(OpenInformOptions.SectionName));
+builder.Services.Configure<UplinkOptions>(builder.Configuration.GetSection(UplinkOptions.SectionName));
 builder.Services.Configure<FirmwareOptions>(builder.Configuration.GetSection(FirmwareOptions.SectionName));
 builder.Services.Configure<UnifiNeighborOptions>(builder.Configuration.GetSection(UnifiNeighborOptions.SectionName));
 
@@ -33,6 +34,8 @@ builder.Services.AddSingleton<FirmwareCatalog>();
 builder.Services.AddScoped<InformService>();
 builder.Services.AddScoped<OpenInform.Server.Services.ControllerIdentityService>();
 builder.Services.AddScoped<ProvisionService>();
+builder.Services.AddScoped<UplinkService>();
+builder.Services.AddScoped<UplinkRequestAuthenticator>();
 builder.Services.AddScoped<FirmwareUpgradeService>();
 builder.Services.AddScoped<RuntimeSettings>();
 builder.Services.AddSingleton(sp =>
@@ -84,6 +87,8 @@ app.MapDeviceEndpoints();
 app.MapFirmwareEndpoints();
 app.MapAdminEndpoints();
 app.MapPortProfileEndpoints();
+app.MapDeviceUplinkEndpoints();
+app.MapUplinkEventEndpoints();
 app.MapUnifiNeighborEndpoints();
 app.MapIdentityEndpoints();
 app.MapSshCredentialEndpoints();

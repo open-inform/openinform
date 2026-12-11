@@ -120,6 +120,7 @@ public static class AdminEndpoints
                 var kind = p.Kind switch
                 {
                     DeviceModelKind.AccessPoint => "Access point",
+                    DeviceModelKind.MobileBroadband => "Mobile broadband (simulation only)",
                     DeviceModelKind.SwitchLegacy => "Switch (legacy)",
                     _ when p.Esp32Classic => "Switch (ESP32)",
                     _ => "Switch",

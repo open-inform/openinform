@@ -13,7 +13,8 @@ public sealed class AdminApiKeyMiddleware(RequestDelegate next)
 {
     public async Task InvokeAsync(HttpContext context, IOptions<AdminOptions> options)
     {
-        if (!context.Request.Path.StartsWithSegments("/api"))
+        if (!context.Request.Path.StartsWithSegments("/api")
+            || context.Request.Path.Equals("/api/uplink-events"))
         {
             await next(context);
             return;

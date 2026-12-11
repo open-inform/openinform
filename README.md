@@ -223,6 +223,8 @@ Simulator results are not a substitute for these hardware checks.
 - [Protocol documentation](docs/protocol/README.md)
 - [Device onboarding cookbook](docs/device-onboarding-cookbook.md)
 - [Adding device support](docs/device-support.md)
+- [U5G Primary Internet passthrough](docs/u5g-passthrough.md)
+- [Uplink lease events](docs/uplink-events.md)
 - [Firmware upgrades](docs/firmware-upgrades.md)
 - [SSH management security architecture](docs/ssh-management.md)
 - [SSH hardening and recovery runbook](docs/ssh-hardening-runbook.md)

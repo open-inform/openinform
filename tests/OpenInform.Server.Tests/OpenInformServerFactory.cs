@@ -16,6 +16,7 @@ public class OpenInformServerFactory : WebApplicationFactory<Program>
     public const string InformUrl = "http://controller.test:8080/inform";
     public const string StunUrl = "stun://controller.test:3478";
     public const string AdminApiKey = "test-only-admin-key";
+    public const string UplinkHmacSecret = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=";
 
     private readonly string _dbPath = Path.Combine(Path.GetTempPath(), $"openinform-server-tests-{Guid.NewGuid():N}.db");
     private readonly string _testStateDirectory = Path.Combine(Path.GetTempPath(), $"openinform-server-tests-{Guid.NewGuid():N}");
@@ -47,6 +48,8 @@ public class OpenInformServerFactory : WebApplicationFactory<Program>
 
     protected virtual int DiscoveryPort => 10001;
 
+    protected virtual string? UplinkSecret => UplinkHmacSecret;
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.ConfigureAppConfiguration((_, config) =>
@@ -54,6 +57,7 @@ public class OpenInformServerFactory : WebApplicationFactory<Program>
             config.AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["Admin:ApiKey"] = AdminApiKey,
+                ["Uplink:HmacSecret"] = UplinkSecret,
                 ["Ssh:MasterKeyPath"] = Path.Combine(_testStateDirectory, "ssh-master.key"),
                 ["OpenInform:ControllerUuid"] = ControllerUuid,
                 ["OpenInform:InformUrl"] = InformUrl,

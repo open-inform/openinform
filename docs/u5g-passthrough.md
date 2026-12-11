@@ -6,11 +6,12 @@ This document records a firmware-derived design for the U5G Max Outdoor
 (`U5GMAXO`) running `8.0.4.19980`. It is based on read-only controller and
 firmware analysis performed on 2026-12-10.
 
-**OpenInform does not yet implement U5G configuration provisioning, and this
-passthrough mode has not been activated or validated by OpenInform.** Existing
-hardware results cover inform decoding, existing-key adoption, and cached
-firmware delivery only. Do not represent this design as hardware-validated
-configuration support.
+**OpenInform now has a simulation-only U5G configuration profile and
+provisioning API. Passthrough mode has not been activated or validated by
+OpenInform on hardware.** Existing hardware results cover inform decoding,
+existing-key adoption, and cached firmware delivery only. The official
+provisioning request and acknowledgement sequence have not been captured. Do
+not represent this implementation as hardware-validated configuration support.
 
 ## Mode selection
 
@@ -29,6 +30,41 @@ Use the normal controller provisioning and `cfgversion` acknowledgement flow to
 change modes. Do not edit the device's runtime configuration files directly.
 The exact official provisioning request and device acknowledgement for this
 transition still need to be captured.
+
+## Simulation-only controller API
+
+The profile applies only to inform model identifiers `U5GMAXO` and
+`U5G-Max-Outdoor`. Other mobile models remain unsupported. An unconfigured U5G
+fails closed and receives no generated mobile `system_cfg`.
+
+Configure the uplink before requesting a mode change. The configuration body
+contains the downstream `interfaceName`, mobile `apn`, `iccid`, `authType`,
+`pdpType`, optional `username` and `password`, `roaming`,
+`failoverTunnelAddress`, `failoverTunnelNetmask`, and `recoveryInformUrl`.
+Failover addressing must be IPv4 with a contiguous netmask. The recovery URL
+must be an absolute HTTP URL ending in `/inform`. Mobile credentials are write
+inputs only; the uplink status response does not return them.
+
+| Method and path | Role | Purpose |
+|-----------------|------|---------|
+| `PUT /api/devices/{mac}/uplink` | Operator | Create or update the mobile profile and failover recovery data |
+| `GET /api/devices/{mac}/uplink` | Viewer | Read non-secret desired, acknowledged, lease, and recovery state |
+| `POST /api/devices/{mac}/uplink/mode` | Operator | Request `failover` or `primary_internet` with body `{"mode":"..."}` |
+| `POST /api/devices/{mac}/uplink/rollback` | Operator | Restore failover and the recovery inform URL |
+
+Mode changes use the normal `system_cfg`, `mgmt_cfg`, and `cfgversion` flow.
+Primary Internet omits `mbb.gre.tunnel.*`; failover includes both validated
+tunnel lines. A new mode or uplink configuration is rejected while an earlier
+provision acknowledgement is in flight. A late inform receives a noop rather
+than a re-minted configuration version.
+
+Lease-driven inform URL changes are described in
+[Uplink lease events](uplink-events.md). They use the same acknowledgement
+barrier. Rollback clears any deferred lease URL and restores the saved recovery
+URL.
+
+The generated line set is based on firmware and controller analysis plus
+synthetic tests. It is not an official captured provisioning fixture.
 
 ## IPv4 handoff behavior
 
@@ -99,7 +135,7 @@ The downstream router integration owns:
 
 No additional outbound NAT is required on the router's handoff interface.
 
-## Evidence required before implementation
+## Evidence required before hardware enablement
 
 1. Capture the official controller's transition to and from
    `primary_internet`, including the complete ordered `system_cfg` and the
@@ -107,9 +143,9 @@ No additional outbound NAT is required on the router's handoff interface.
 2. Produce reviewed, sanitized before/after fixtures for the exact model and
    firmware. Exclude credentials, subscriber identifiers, device identifiers,
    and operational addresses.
-3. Add the smallest generic U5G desired-state profile and golden tests. Preserve
-   the existing unknown-model skip behavior; do not reuse another model's
-   profile.
+3. Compare the simulation-only profile against those fixtures and add complete
+   ordered golden tests. Preserve the unknown-model skip behavior and do not
+   infer support for another mobile model.
 4. Record the activation and rollback procedure with firmware version, test
    network conditions, and explicit IPv4 and IPv6 results.
 

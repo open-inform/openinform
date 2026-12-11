@@ -27,6 +27,7 @@ public sealed class InformService(
     AdoptionIntentStore intents,
     AdoptionStateMachine stateMachine,
     ProvisionService provision,
+    UplinkService uplinks,
     FirmwareUpgradeService upgrades,
     RuntimeSettings settings,
     ILogger<InformService> logger)
@@ -147,16 +148,18 @@ public sealed class InformService(
             AuthKeyUsed = authKeyUsed,
             ReportedCfgVersion = reportedCfgVersion,
         };
+        // A device informing back with the cfgversion of our last push acks
+        // it: the provision drift is closed.
+        if (provision.Acknowledge(device, reportedCfgVersion))
+            await uplinks.OnProvisionAcknowledgedAsync(device, ct);
+
+        var informUrl = await uplinks.GetInformUrlAsync(device.Id, ct);
         var siteIntent = new SiteIntent
         {
-            InformUrl = options.Value.InformUrl,
+            InformUrl = informUrl,
             StunUrl = options.Value.StunUrl,
             MgmtUrl = options.Value.MgmtUrl,
         };
-
-        // A device informing back with the cfgversion of our last push acks
-        // it: the provision drift is closed.
-        provision.Acknowledge(device, reportedCfgVersion);
 
         // Firmware-upgrade progress rides informs (docs/firmware-upgrades.md):
         // completion is the version change, stages come as inform_as_notif.
@@ -181,7 +184,7 @@ public sealed class InformService(
             {
                 decision = upgradeDecision;
             }
-            else if (provision.BuildPushDecision(device) is { } pushDecision)
+            else if (provision.BuildPushDecision(device, informUrl) is { } pushDecision)
             {
                 decision = pushDecision;
                 await db.SaveChangesAsync(ct);
