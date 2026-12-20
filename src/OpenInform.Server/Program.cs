@@ -83,6 +83,7 @@ app.MapGet("/healthz/db", async (OpenInformDbContext db, CancellationToken ct) =
 app.MapDeviceEndpoints();
 app.MapFirmwareEndpoints();
 app.MapAdminEndpoints();
+app.MapPortProfileEndpoints();
 app.MapUnifiNeighborEndpoints();
 app.MapIdentityEndpoints();
 app.MapSshCredentialEndpoints();

@@ -109,8 +109,9 @@ Edit `src/OpenInform.Core/Config/DeviceModelProfile.cs`:
 1. Key the entry by the captured `model_display`, with a `model` alias only
    when justified by the samples.
 2. Choose `SwitchFastapply`, `SwitchLegacy`, or `AccessPoint` from observed
-   behavior. `SwitchLegacy` currently documents an uncaptured family and is
-   not evidence of support.
+   behavior. `SwitchLegacy` emits per-port VLAN membership in system_cfg and
+   requires an exact captured baseline; the `fastapply-bg` capability alone
+   does not select an emitter.
 3. Transcribe the complete ordered port layout and per-port PoE flags.
 4. For an AP, capture each radio's index, PHY and device names, antenna gain,
    IEEE mode, band, and radio-specific lines.

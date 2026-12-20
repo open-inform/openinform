@@ -327,6 +327,31 @@ namespace OpenInform.Data.Migrations.Sqlite
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
+                    b.Property<bool?>("Autoneg")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool?>("Duplex")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool?>("Enabled")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("ExcludedVlanIds")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool?>("Isolation")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool?>("Keepalive")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool?>("LldpMedEnabled")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool?>("LldpMedTopologyNotify")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(128)
@@ -335,11 +360,23 @@ namespace OpenInform.Data.Migrations.Sqlite
                     b.Property<int>("NativeVlanId")
                         .HasColumnType("INTEGER");
 
+                    b.Property<bool?>("OmitVlanMembership")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("PoeMode")
                         .HasMaxLength(16)
                         .HasColumnType("TEXT");
 
+                    b.Property<bool?>("PortSecurity")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int>("SiteId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("SpeedMbps")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool?>("StpPortMode")
                         .HasColumnType("INTEGER");
 
                     b.Property<string>("TaggedVlanIds")

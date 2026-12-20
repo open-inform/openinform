@@ -13,15 +13,53 @@ public static class ProvisionModes
     public const string Fastapply = "fastapply";
 
     /// <summary>
-    /// Older generations: port VLANs are expected inside system_cfg
-    /// (switch.port.N.vlan.NN). No capture exists; the branch is a placeholder
-    /// and emits no per-port VLAN keys until one is captured.
+    /// Older generations: per-port VLAN membership is carried in system_cfg
+    /// through switch.vlan.V.port.N.mode.
     /// </summary>
     public const string Legacy = "legacy";
 }
 
-/// <summary>A per-port VLAN assignment from <see cref="Device.PortOverridesJson"/>.</summary>
-public sealed record DevicePortOverride(int PortIdx, int? NativeVlanId, string? Profile);
+/// <summary>Shared port settings; null values inherit the profile or model default.</summary>
+public record PortIntent
+{
+    public int? NativeVlanId { get; init; }
+    public IReadOnlyList<int>? TaggedVlanIds { get; init; }
+    public IReadOnlyList<int>? ExcludedVlanIds { get; init; }
+    public bool? OmitVlanMembership { get; init; }
+    public string? PoeMode { get; init; }
+    public bool? Enabled { get; init; }
+    public bool? Autoneg { get; init; }
+    public int? SpeedMbps { get; init; }
+    public bool? Duplex { get; init; }
+    public bool? Isolation { get; init; }
+    public bool? Keepalive { get; init; }
+    public bool? StpPortMode { get; init; }
+    public bool? LldpMedEnabled { get; init; }
+    public bool? LldpMedTopologyNotify { get; init; }
+    public bool? PortSecurity { get; init; }
+
+    public static PortIntent Resolve(PortIntent? profile, PortIntent? overrides) => new()
+    {
+        NativeVlanId = overrides?.NativeVlanId ?? profile?.NativeVlanId,
+        TaggedVlanIds = overrides?.TaggedVlanIds ?? profile?.TaggedVlanIds,
+        ExcludedVlanIds = overrides?.ExcludedVlanIds ?? profile?.ExcludedVlanIds,
+        OmitVlanMembership = overrides?.OmitVlanMembership ?? profile?.OmitVlanMembership,
+        PoeMode = overrides?.PoeMode ?? profile?.PoeMode,
+        Enabled = overrides?.Enabled ?? profile?.Enabled,
+        Autoneg = overrides?.Autoneg ?? profile?.Autoneg,
+        SpeedMbps = overrides?.SpeedMbps ?? profile?.SpeedMbps,
+        Duplex = overrides?.Duplex ?? profile?.Duplex,
+        Isolation = overrides?.Isolation ?? profile?.Isolation,
+        Keepalive = overrides?.Keepalive ?? profile?.Keepalive,
+        StpPortMode = overrides?.StpPortMode ?? profile?.StpPortMode,
+        LldpMedEnabled = overrides?.LldpMedEnabled ?? profile?.LldpMedEnabled,
+        LldpMedTopologyNotify = overrides?.LldpMedTopologyNotify ?? profile?.LldpMedTopologyNotify,
+        PortSecurity = overrides?.PortSecurity ?? profile?.PortSecurity,
+    };
+}
+
+/// <summary>A per-port assignment from <see cref="Device.PortOverridesJson"/>.</summary>
+public sealed record DevicePortOverride(int PortIdx, string? Profile) : PortIntent;
 
 /// <summary>
 /// A site admin user as pushed into the system_cfg "# users" section.
@@ -91,7 +129,11 @@ public sealed record ProvisionContext
     /// <summary>Enabled SSIDs of the site (APs only).</summary>
     public IReadOnlyList<WifiNetwork> WifiNetworks { get; init; } = [];
 
-    /// <summary>Port VLAN assignments (switchport section in fastapply mode).</summary>
+    /// <summary>Named site profiles used to resolve per-port intent.</summary>
+    public IReadOnlyDictionary<string, PortIntent> PortProfiles { get; init; } =
+        new Dictionary<string, PortIntent>(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Port assignments and per-device overrides.</summary>
     public IReadOnlyList<DevicePortOverride> PortOverrides { get; init; } = [];
 
     // --- telemetry endpoints (syslog/netconsole sections) ---

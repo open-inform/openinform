@@ -43,8 +43,7 @@ public class Device
     // VLANs via a separate "switchport" section, never as system_cfg keys.
     public string ProvisionMode { get; set; } = "fastapply";
 
-    // Per-port VLAN/profile assignments: JSON array of
-    // {"portIdx":N,"nativeVlanId":V,"profile":"name-or-null"}.
+    // Per-port VLAN, physical-port, and optional named-profile overrides.
     public string? PortOverridesJson { get; set; }
 
     // Provision drift tracking (docs/protocol/06-config-push.md):

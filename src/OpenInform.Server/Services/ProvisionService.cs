@@ -94,6 +94,9 @@ public sealed class ProvisionService(
             .Select(u => new ProvisionUser(u.Username, u.PasswordHashCrypt!))
             .ToListAsync(ct);
 
+        var profiles = await db.PortProfiles.AsNoTracking()
+            .Where(p => p.SiteId == device.SiteId)
+            .ToListAsync(ct);
         var ctx = new ProvisionContext
         {
             // The unifi.* header mirrors the capture shapes (doc 11):
@@ -113,7 +116,11 @@ public sealed class ProvisionService(
             Users = users,
             Networks = site.Networks,
             WifiNetworks = site.WifiNetworks,
-            PortOverrides = ParsePortOverrides(device.PortOverridesJson),
+            PortProfiles = profiles.ToDictionary(
+                p => p.Name,
+                PortIntentMapper.ToIntent,
+                StringComparer.OrdinalIgnoreCase),
+            PortOverrides = PortIntentMapper.ParseOverrides(device.PortOverridesJson),
             SyslogIp = ControllerHost(),
             SyslogEncryptionKey = device.AuthkeyHex, // scrubbed in fixtures; placeholder
         };
@@ -209,15 +216,6 @@ public sealed class ProvisionService(
         return Uri.TryCreate(informUrl, UriKind.Absolute, out var uri) ? uri.Host : informUrl ?? "";
     }
 
-    private static IReadOnlyList<DevicePortOverride> ParsePortOverrides(string? json)
-    {
-        if (string.IsNullOrWhiteSpace(json))
-            return [];
-        var rows = JsonSerializer.Deserialize<List<PortOverrideRow>>(json, JsonOptions) ?? [];
-        return rows.ConvertAll(r => new DevicePortOverride(r.PortIdx, r.NativeVlanId, r.Profile));
-    }
-
-    private sealed record PortOverrideRow(int PortIdx, int? NativeVlanId, string? Profile);
 
     /// <summary>The payload owed to a device, stored as JSON on the row.</summary>
     public sealed record ProvisionPush(string SystemCfg, string? SwitchportCfg);

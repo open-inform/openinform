@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>OpenInform port configuration</title>
+  <style>
+    :root { color-scheme: light; background: #f4f6f8; color: #17202a; font-family: system-ui, sans-serif; }
+    body { max-width: 1100px; margin: 2rem auto; padding: 0 1rem; }
+    section { background: #ffffff; border: 1px solid #c7d0d9; border-radius: 8px; padding: 1rem; margin: 1rem 0; }
+    .editors { display: grid; grid-template-columns: repeat(auto-fit,minmax(220px,1fr)); gap: .75rem; }
+    label { display: flex; flex-direction: column; gap: .25rem; font-size: .9rem; }
+    input, select, button { font: inherit; padding: .45rem; }
+    input, select { background: #ffffff; color: #17202a; border: 1px solid #8795a1; border-radius: 4px; }
+    button { background: #175cd3; color: #ffffff; border: 0; border-radius: 4px; cursor: pointer; margin: .5rem .5rem 0 0; }
+    button.secondary { background: #475467; }
+    button.danger { background: #b42318; }
+    #status { min-height: 1.5rem; font-weight: 600; }
+    pre { white-space: pre-wrap; overflow-wrap: anywhere; background: #eef2f6; color: #17202a; padding: .75rem; }
+    a { color: #175cd3; }
+    @media (prefers-color-scheme: dark) {
+      :root { color-scheme: dark; background: #111820; color: #eef4f8; }
+      section { background: #1b2632; border-color: #506174; }
+      input, select { background: #111820; color: #eef4f8; border-color: #8193a8; }
+      pre { background: #111820; color: #eef4f8; }
+      a { color: #84adff; }
+    }
+  </style>
+</head>
+<body>
+  <a href="/">Back to OpenInform</a>
+  <h1>Port configuration</h1>
+  <p>Changes save configuration intent only. Review and queue provisioning separately. Hardware validation is still required for the legacy switch profiles.</p>
+  <p id="status" role="status" aria-live="polite"></p>
+  <section>
+    <label for="site-select">Site</label>
+    <select id="site-select"></select>
+  </section>
+  <section>
+    <h2>Named port profiles</h2>
+    <label for="profile-select">Profile to edit</label>
+    <select id="profile-select"><option value="">New profile</option></select>
+    <label for="profile-name">Profile name</label>
+    <input id="profile-name" maxlength="64" required>
+    <div id="profile-editor" class="editors"></div>
+    <button id="save-profile" type="button">Save profile</button>
+    <button id="delete-profile" class="danger" type="button">Delete profile</button>
+  </section>
+  <section>
+    <h2>Device port override</h2>
+    <label for="device-select">Device</label>
+    <select id="device-select"></select>
+    <label for="port-index">Model port index</label>
+    <input id="port-index" type="number" min="1" value="1" required>
+    <label for="override-profile">Named profile</label>
+    <select id="override-profile"><option value="">No named profile</option></select>
+    <div id="override-editor" class="editors"></div>
+    <button id="save-override" type="button">Save port override</button>
+    <button id="delete-override" class="secondary" type="button">Remove port override</button>
+    <h3>Current overrides</h3>
+    <pre id="overrides-view">[]</pre>
+  </section>
+  <script src="port-intent.js"></script>
+</body>
+</html>

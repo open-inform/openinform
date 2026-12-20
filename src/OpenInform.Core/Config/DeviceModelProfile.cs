@@ -12,7 +12,7 @@ public enum DeviceModelKind
     /// <summary>fastapply switch: port VLANs via a separate switchport section (ProvisionModes.Fastapply).</summary>
     SwitchFastapply,
 
-    /// <summary>Older switch generations embed everything in system_cfg; no capture exists yet.</summary>
+    /// <summary>Captured older switch generations embed per-port VLAN membership in system_cfg.</summary>
     SwitchLegacy,
 
     /// <summary>madwifi-driver access point (aaa.N + wireless.N per VAP).</summary>
@@ -21,7 +21,7 @@ public enum DeviceModelKind
 
 public sealed record SwitchPortProfile(int Idx, string Name)
 {
-    /// <summary>Captured only on ESP32-family switches (USM25G8P): poe=auto per PoE port.</summary>
+    /// <summary>Captured per-port PoE emission on supported switch families.</summary>
     public bool Poe { get; init; }
 }
 
@@ -67,6 +67,10 @@ public sealed record DeviceModelProfile(
     public bool Esp32Classic { get; init; }
 
     public bool SwitchQos { get; init; }
+
+    public bool SwitchStp { get; init; } = true;
+
+    public bool Hostname { get; init; }
 
     public string? LcmOrientation { get; init; }
 
@@ -118,6 +122,12 @@ public sealed record DeviceModelProfile(
         // Captured online on controller 9.0.108 / firmware 7.5.15.17146.
         ["USW-Pro-Max-16"] = UswProMax16,
         ["USPM16"] = UswProMax16,
+        ["USW-Pro-Max-48"] = UswProMax48,
+        ["USPM48"] = UswProMax48,
+        ["USW-Pro-Aggregation"] = UswProAggregation,
+        ["USAGGPRO"] = UswProAggregation,
+        ["USW-Enterprise-24-PoE"] = UswEnterprise24Poe,
+        ["US624P"] = UswEnterprise24Poe,
 
         // Captured: inform-u7-pro-xg-b.json / setparam-u7-pro-xg-b-with-fixture-ssid.json.
         ["U7-Pro-XG"] = U7ProXG,
@@ -160,10 +170,81 @@ public sealed record DeviceModelProfile(
         ],
     };
 
+    private static DeviceModelProfile UswProMax48 => new(
+        "USW-Pro-Max-48",
+        DeviceModelKind.SwitchLegacy,
+        CountryCode: null,
+        Ports: NumberedPorts(48, "Port").Concat(NumberedPorts(4, "SFP+", 49, 1)).ToList(),
+        Radios: [],
+        Etherlight: true,
+        Rps: true,
+        Lcm: true,
+        SwitchAclComment: true,
+        SshIfname: "eth0",
+        UplinkIfname: "eth0")
+    {
+        SwitchQos = true,
+        Hostname = true,
+        LcmOrientation = "0",
+        SshdComment = false,
+        EtherlightNetworkColors =
+        [
+            new EtherlightColor(0, "5eff14"),
+            new EtherlightColor(0, "ffffff"),
+            new EtherlightColor(0, "ff05ef"),
+            new EtherlightColor(1, "0544ff"),
+            new EtherlightColor(0, "ff6c14"),
+        ],
+    };
+
+    private static DeviceModelProfile UswProAggregation => new(
+        "USW-Pro-Aggregation",
+        DeviceModelKind.SwitchLegacy,
+        CountryCode: null,
+        Ports: NumberedPorts(28, "SFP+").Concat(NumberedPorts(4, "SFP28", 29, 29)).ToList(),
+        Radios: [],
+        Etherlight: false,
+        Rps: true,
+        Lcm: true,
+        SwitchAclComment: true,
+        SshIfname: "eth0",
+        UplinkIfname: "eth0")
+    {
+        SwitchQos = true,
+        SwitchStp = false,
+        Hostname = true,
+        LcmOrientation = "0",
+        SshdComment = false,
+    };
+
+    private static DeviceModelProfile UswEnterprise24Poe => new(
+        "USW-Enterprise-24-PoE",
+        DeviceModelKind.SwitchLegacy,
+        CountryCode: null,
+        Ports: NumberedPorts(24, "Port", poeThrough: 24)
+            .Concat(NumberedPorts(2, "SFP+", 25, 1)).ToList(),
+        Radios: [],
+        Etherlight: false,
+        Rps: true,
+        Lcm: true,
+        SwitchAclComment: true,
+        SshIfname: "eth0",
+        UplinkIfname: "eth0")
+    {
+        SwitchQos = true,
+        SwitchStp = false,
+        Hostname = true,
+        LcmOrientation = "0",
+        SshdComment = false,
+    };
+
     private static IReadOnlyList<SwitchPortProfile> NumberedPorts(
-        int count, string prefix, int first = 1, int nameFirst = 1) =>
+        int count, string prefix, int first = 1, int nameFirst = 1, int poeThrough = 0) =>
         Enumerable.Range(0, count)
-            .Select(offset => new SwitchPortProfile(first + offset, $"{prefix} {nameFirst + offset}"))
+            .Select(offset => new SwitchPortProfile(first + offset, $"{prefix} {nameFirst + offset}")
+            {
+                Poe = first + offset <= poeThrough,
+            })
             .ToList();
 
     private static DeviceModelProfile UswFlex25G8P => new(

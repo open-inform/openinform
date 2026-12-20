@@ -346,6 +346,31 @@ namespace OpenInform.Data.Migrations.MySql
 
                     MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<bool?>("Autoneg")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<bool?>("Duplex")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<bool?>("Enabled")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("ExcludedVlanIds")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.Property<bool?>("Isolation")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<bool?>("Keepalive")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<bool?>("LldpMedEnabled")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<bool?>("LldpMedTopologyNotify")
+                        .HasColumnType("tinyint(1)");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(128)
@@ -354,12 +379,24 @@ namespace OpenInform.Data.Migrations.MySql
                     b.Property<int>("NativeVlanId")
                         .HasColumnType("int");
 
+                    b.Property<bool?>("OmitVlanMembership")
+                        .HasColumnType("tinyint(1)");
+
                     b.Property<string>("PoeMode")
                         .HasMaxLength(16)
                         .HasColumnType("varchar(16)");
 
+                    b.Property<bool?>("PortSecurity")
+                        .HasColumnType("tinyint(1)");
+
                     b.Property<int>("SiteId")
                         .HasColumnType("int");
+
+                    b.Property<int?>("SpeedMbps")
+                        .HasColumnType("int");
+
+                    b.Property<bool?>("StpPortMode")
+                        .HasColumnType("tinyint(1)");
 
                     b.Property<string>("TaggedVlanIds")
                         .IsRequired()
