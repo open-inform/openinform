@@ -51,6 +51,39 @@ public class SystemCfgBuilderGoldenTests
     }
 
     [Fact]
+    public void UswProMax16_OnController9_MatchesBaselineFixture()
+    {
+        var result = SystemCfgBuilder.Build(new Device { Model = "USW-Pro-Max-16" }, ProMax16Context());
+
+        Assert.NotNull(result);
+        AssertFixtureLines("setparam-usw-pro-max-16-baseline", result.SystemCfg);
+    }
+
+    [Fact]
+    public void UswProMax16_PortOverride_UsesFastapplySwitchport()
+    {
+        var result = SystemCfgBuilder.Build(
+            new Device { Model = "USW-Pro-Max-16" },
+            ProMax16Context() with
+            {
+                PortOverrides = [new DevicePortOverride(16, 4, "FixtureProfile")],
+            });
+
+        Assert.NotNull(result);
+        AssertFixtureLines("setparam-usw-pro-max-16-baseline", result.SystemCfg);
+        Assert.DoesNotContain("switch.port.16.vlan", result.SystemCfg);
+        Assert.NotNull(result.SwitchportCfg);
+        Assert.Contains("switchport.port.16.native=4", result.SwitchportCfg);
+        Assert.Contains("switchport.port.16.profile=FixtureProfile", result.SwitchportCfg);
+    }
+
+    [Fact]
+    public void Uspm16BoardCode_UsesExactProMax16Profile()
+    {
+        Assert.Equal("USW-Pro-Max-16", DeviceModelProfile.ForModel("USPM16")?.Model);
+    }
+
+    [Fact]
     public void UswProMax24_Baseline_MatchesFixture()
     {
         var result = SystemCfgBuilder.Build(
@@ -131,9 +164,23 @@ public class SystemCfgBuilderGoldenTests
         AssertFixtureLines("setparam-usm25g8-nonp-baseline", result.SystemCfg);
     }
 
-    private static ProvisionContext BaseContext(string syslogIp, string siteIdHex = "e75fab230fdec380d0662f71") => new()
+    private static ProvisionContext ProMax16Context() =>
+        BaseContext("198.51.100.4", "5625718b20e00c898d15644f", "9.0.108") with
+        {
+            Networks = new[] { 2, 3, 4 }.Select(id => new Network
+            {
+                Name = $"VLAN{id}",
+                VlanId = id,
+                Purpose = "vlan-only",
+            }).ToList(),
+        };
+
+    private static ProvisionContext BaseContext(
+        string syslogIp,
+        string siteIdHex = "e75fab230fdec380d0662f71",
+        string controllerVersion = "10.6.106") => new()
     {
-        ControllerVersion = "10.6.106",
+        ControllerVersion = controllerVersion,
         AnonymousControllerId = Sentinel,
         AnonymousSiteId = Sentinel,
         ReporterId = Sentinel,

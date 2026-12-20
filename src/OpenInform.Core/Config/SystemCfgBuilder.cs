@@ -159,10 +159,10 @@ public static class SystemCfgBuilder
             lines.Add("netconsole.status=enabled");
         }
 
-        // ESP32-family switches run no SSH daemon (not captured).
         if (!profile.Esp32Classic)
         {
-            lines.Add("# sshd");
+            if (profile.SshdComment)
+                lines.Add("# sshd");
             lines.Add("sshd.status=enabled");
             lines.Add("sshd.auth.passwd=enabled");
             lines.Add("sshd.1.status=enabled");
@@ -236,6 +236,12 @@ public static class SystemCfgBuilder
 
         if (profile.SwitchAclComment)
             lines.Add("# switch ACL");
+        if (profile.SwitchQos)
+        {
+            lines.Add("# QoS Profile");
+            lines.Add("switch.qos.status=true");
+            lines.Add("# QoS Policy-Map");
+        }
         lines.Add("switch.routing_enabled=false");
 
         // Per-port lines carry no VLAN membership on the captured fastapply
@@ -258,7 +264,7 @@ public static class SystemCfgBuilder
         }
 
         if (profile.Etherlight)
-            EmitEtherlight(lines);
+            EmitEtherlight(lines, profile);
         if (profile.Rps)
         {
             lines.Add("# rps");
@@ -280,6 +286,8 @@ public static class SystemCfgBuilder
             lines.Add("lcm.touch_event=true");
             lines.Add("lcm.night_mode_begins=22:00");
             lines.Add("lcm.night_mode_ends=08:00");
+            if (profile.LcmOrientation is not null)
+                lines.Add($"lcm.orientation={profile.LcmOrientation}");
         }
 
         lines.Add("# misc");
@@ -287,21 +295,29 @@ public static class SystemCfgBuilder
         return BuildSwitchportCfg(device, ctx);
     }
 
-    /// <summary>
-    /// Captured USW-Pro-Max-24 etherlight defaults (behavior/mode/color
-    /// tables), emitted verbatim.
-    /// </summary>
-    private static void EmitEtherlight(List<string> lines)
+    private static void EmitEtherlight(List<string> lines, DeviceModelProfile profile)
     {
         lines.Add("# etherlight configuration");
         lines.Add("switch.etherlight.behavior=breath");
         lines.Add("switch.etherlight.brightness=100");
         lines.Add("switch.etherlight.mode=speed");
         lines.Add("switch.etherlight.mode.2.name=network");
-        lines.Add("switch.etherlight.mode.2.color.1.id=1");
-        lines.Add("switch.etherlight.mode.2.color.1.code=0544ff");
-        lines.Add("switch.etherlight.mode.2.color.2.id=0");
-        lines.Add("switch.etherlight.mode.2.color.2.code=ffffff");
+        if (profile.EtherlightNetworkColors is null)
+        {
+            lines.Add("switch.etherlight.mode.2.color.1.id=1");
+            lines.Add("switch.etherlight.mode.2.color.1.code=0544ff");
+            lines.Add("switch.etherlight.mode.2.color.2.id=0");
+            lines.Add("switch.etherlight.mode.2.color.2.code=ffffff");
+        }
+        else
+        {
+            for (var i = 0; i < profile.EtherlightNetworkColors.Count; i++)
+            {
+                var color = profile.EtherlightNetworkColors[i];
+                lines.Add($"switch.etherlight.mode.2.color.{i + 1}.id={color.Id}");
+                lines.Add($"switch.etherlight.mode.2.color.{i + 1}.code={color.Code}");
+            }
+        }
         lines.Add("switch.etherlight.mode.1.name=speed");
         lines.Add("switch.etherlight.mode.1.color.1.type=100GbE");
         lines.Add("switch.etherlight.mode.1.color.1.code=32ffd9");

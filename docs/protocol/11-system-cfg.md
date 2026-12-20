@@ -8,6 +8,7 @@ Devices captured (site "default"):
 | Model | Role in captures |
 |-------|------------------|
 | USW-Aggregation | VLAN 100 + port profile + port_idx 3 override exercised |
+| USW-Pro-Max-16 | captured baseline; generic fastapply port override unit-tested, hardware apply unverified |
 | USW-Pro-Max-24 | baseline only |
 | U7-Pro-XG-B (AP) | new WPA2 SSID "FixtureSSID" on VLAN 100 exercised |
 | U6-series device | baseline only |
@@ -49,10 +50,12 @@ Fixtures produced from these captures live in
 | File | Content |
 |------|---------|
 | `inform-usw-aggregation.json` | inform request payload, USW-Aggregation |
+| `inform-usw-pro-max-16.json` | inform request payload, USW-Pro-Max-16 |
 | `inform-usw-pro-max-24.json` | inform request payload, USW-Pro-Max-24 |
 | `inform-u7-pro-xg-b.json` | inform request payload, U7-Pro-XG-B |
 | `setparam-usw-aggregation-baseline.json` | system_cfg + mgmt_cfg, native VLAN only |
 | `setparam-usw-aggregation-vlan100-port3-override.json` | same, after VLAN 100 / profile / port override |
+| `setparam-usw-pro-max-16-baseline.json` | system_cfg + mgmt_cfg, 18-port model |
 | `setparam-usw-pro-max-24-baseline.json` | system_cfg + mgmt_cfg, 26-port model |
 | `setparam-u7-pro-xg-b-with-fixture-ssid.json` | system_cfg + mgmt_cfg with the added SSID |
 | `diagnostics-usw-aggregation.json` | full diagnostics document (override stage) |

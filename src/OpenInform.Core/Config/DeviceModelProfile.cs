@@ -43,6 +43,8 @@ public sealed record RadioProfile(
     public bool EmitFreqZero { get; init; }
 }
 
+public sealed record EtherlightColor(int Id, string Code);
+
 public sealed record DeviceModelProfile(
     string Model,
     DeviceModelKind Kind,
@@ -63,6 +65,14 @@ public sealed record DeviceModelProfile(
     /// place of the switch.vlan.N database.
     /// </summary>
     public bool Esp32Classic { get; init; }
+
+    public bool SwitchQos { get; init; }
+
+    public string? LcmOrientation { get; init; }
+
+    public bool SshdComment { get; init; } = true;
+
+    public IReadOnlyList<EtherlightColor>? EtherlightNetworkColors { get; init; }
 
     /// <summary>
     /// Catalog of captured models. Unknown models return null; the provision
@@ -105,6 +115,10 @@ public sealed record DeviceModelProfile(
             SshIfname: "eth0",
             UplinkIfname: "eth0"),
 
+        // Captured online on controller 9.0.108 / firmware 7.5.15.17146.
+        ["USW-Pro-Max-16"] = UswProMax16,
+        ["USPM16"] = UswProMax16,
+
         // Captured: inform-u7-pro-xg-b.json / setparam-u7-pro-xg-b-with-fixture-ssid.json.
         ["U7-Pro-XG"] = U7ProXG,
         // The captured device reports model_display "U7-Pro-XG-B" in its informs.
@@ -119,6 +133,38 @@ public sealed record DeviceModelProfile(
         // dark (2026-09-21, cause not proven but the only structural delta).
         ["USM25G8"] = UswFlex25G8,
     };
+
+    private static DeviceModelProfile UswProMax16 => new(
+        "USW-Pro-Max-16",
+        DeviceModelKind.SwitchFastapply,
+        CountryCode: null,
+        Ports: NumberedPorts(16, "Port").Concat(NumberedPorts(2, "SFP+", 17, 1)).ToList(),
+        Radios: [],
+        Etherlight: true,
+        Rps: false,
+        Lcm: true,
+        SwitchAclComment: true,
+        SshIfname: "eth0",
+        UplinkIfname: "eth0")
+    {
+        SwitchQos = true,
+        LcmOrientation = "0",
+        SshdComment = false,
+        EtherlightNetworkColors =
+        [
+            new EtherlightColor(4, "5eff14"),
+            new EtherlightColor(0, "ffffff"),
+            new EtherlightColor(2, "ff05ef"),
+            new EtherlightColor(1, "0544ff"),
+            new EtherlightColor(3, "ff6c14"),
+        ],
+    };
+
+    private static IReadOnlyList<SwitchPortProfile> NumberedPorts(
+        int count, string prefix, int first = 1, int nameFirst = 1) =>
+        Enumerable.Range(0, count)
+            .Select(offset => new SwitchPortProfile(first + offset, $"{prefix} {nameFirst + offset}"))
+            .ToList();
 
     private static DeviceModelProfile UswFlex25G8P => new(
         "USM25G8P",
