@@ -98,6 +98,13 @@ and pending migration state so that the migration can be reversed. Verify a
 fresh inform and completed adoption on the destination before treating the
 move as successful.
 
+When UniFi initiated the forward move with its `migrate` command, a fresh
+inform is not sufficient to complete the return. UniFi can retain
+`migrate_inform_url` and leave the device in `PROVISIONING`. After verifying
+the fresh inform, issue `cancel-migrate` for that MAC through
+`/api/s/{site}/cmd/devmgr`, then verify that the migration target is empty,
+the inform URL is the UniFi URL, and the device reaches `CONNECTED`.
+
 `POST /api/devices/{mac}/release` accepts the same JSON shape but has different
 key semantics:
 

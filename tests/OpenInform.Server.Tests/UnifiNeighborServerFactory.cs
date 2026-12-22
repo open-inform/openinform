@@ -31,6 +31,13 @@ public sealed class FakeUnifiControllerApi : IUnifiControllerApi
         Calls.Add((site, mac, informUrl));
         return Task.CompletedTask;
     }
+
+    public Task CancelDeviceMigrationAsync(string site, string mac, CancellationToken ct)
+    {
+        if (ThrowOnCall is not null)
+            throw ThrowOnCall;
+        return Task.CompletedTask;
+    }
 }
 
 /// <summary>Server booted with the UniFi neighbor integration enabled and its Mongo store faked.</summary>

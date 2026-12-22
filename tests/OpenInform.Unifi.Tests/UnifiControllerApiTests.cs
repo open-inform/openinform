@@ -58,6 +58,22 @@ public class UnifiControllerApiTests
     }
 
     [Fact]
+    public async Task CancelDeviceMigration_LogsIn_ThenIssuesDevmgrCancelMigrate()
+    {
+        var handler = new StubHandler(_ => Ok());
+        var api = new UnifiControllerApi(
+            new HttpClient(handler) { BaseAddress = new Uri("https://controller.test:8443") },
+            "admin", "secret");
+
+        await api.CancelDeviceMigrationAsync("default", "9c:05:d6:10:01:09", CancellationToken.None);
+
+        Assert.Equal(2, handler.Requests.Count);
+        Assert.Equal("/api/s/default/cmd/devmgr", handler.Requests[1].Path);
+        Assert.Contains("\"cmd\":\"cancel-migrate\"", handler.Requests[1].Body);
+        Assert.Contains("\"mac\":\"9c:05:d6:10:01:09\"", handler.Requests[1].Body);
+    }
+
+    [Fact]
     public async Task RepointDevice_ApiError_Throws()
     {
         var handler = new StubHandler(request =>
@@ -98,8 +114,9 @@ public class UnifiControllerApiTests
                     {"meta":{"rc":"ok"},"data":[
                       {"mac":"aa:bb:cc:dd:ee:ff","name":"ap-1","model":"U7PRO",
                        "model_display":"U7 Pro","ip":"192.0.2.20","version":"8.0.0",
-                       "adopted":true,"last_seen":1790000000,
+                       "adopted":true,"last_seen":1790000000,"state":5,
                        "inform_url":"http://192.0.2.10:8080/inform",
+                       "migrate_inform_url":"http://198.51.100.47:8081/inform",
                        "inform_ip":"192.0.2.10","cfgversion":"abc123"}
                     ]}
                     """)
@@ -116,6 +133,8 @@ public class UnifiControllerApiTests
         Assert.True(device.Adopted);
         Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(1790000000).UtcDateTime, device.LastSeen);
         Assert.Equal("http://192.0.2.10:8080/inform", device.InformUrl);
+        Assert.Equal(5, device.State);
+        Assert.Equal("http://198.51.100.47:8081/inform", device.MigrateInformUrl);
         Assert.Null(device.AuthkeyHex);
         Assert.Equal(2, handler.Requests.Count);
         Assert.Equal("/api/login", handler.Requests[0].Path);

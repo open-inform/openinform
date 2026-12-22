@@ -24,4 +24,6 @@ public sealed record UnifiNeighborDevice(
     /// this is the only repoint target guaranteed reachable for this
     /// device, so Move-here prefers it for the migrate URL.
     /// </summary>
-    string? InformIp = null);
+    string? InformIp = null,
+    int? State = null,
+    string? MigrateInformUrl = null);

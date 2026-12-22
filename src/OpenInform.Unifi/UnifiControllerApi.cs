@@ -45,6 +45,13 @@ public sealed class UnifiControllerApi : IUnifiControllerApi
             new { cmd = "migrate", mac, inform_url = informUrl }, ct);
     }
 
+    public async Task CancelDeviceMigrationAsync(string site, string mac, CancellationToken ct)
+    {
+        await LoginAsync(ct);
+        await PostCheckedAsync($"/api/s/{site}/cmd/devmgr",
+            new { cmd = "cancel-migrate", mac }, ct);
+    }
+
     public async Task<UnifiNeighborDevice?> GetDeviceAsync(string site, string mac, CancellationToken ct)
     {
         await LoginAsync(ct);
@@ -71,7 +78,11 @@ public sealed class UnifiControllerApi : IUnifiControllerApi
                 GetString(item, "inform_url"),
                 GetString(item, "cfgversion"),
                 AuthkeyHex: null,
-                GetString(item, "inform_ip"));
+                InformIp: GetString(item, "inform_ip"),
+                State: item.TryGetProperty("state", out var state) && state.TryGetInt32(out var stateId)
+                    ? stateId
+                    : null,
+                MigrateInformUrl: GetString(item, "migrate_inform_url"));
         }
         return null;
     }

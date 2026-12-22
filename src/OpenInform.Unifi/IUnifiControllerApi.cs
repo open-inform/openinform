@@ -15,4 +15,9 @@ public interface IUnifiControllerApi
     /// there. Throws on transport or API-level failure (rc != ok).
     /// </summary>
     Task RepointDeviceAsync(string site, string mac, string informUrl, CancellationToken ct);
+
+    /// <summary>
+    /// Cancels a pending UniFi-side migration after the device has returned.
+    /// </summary>
+    Task CancelDeviceMigrationAsync(string site, string mac, CancellationToken ct);
 }
