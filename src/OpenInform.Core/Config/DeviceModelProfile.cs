@@ -127,6 +127,10 @@ public sealed record DeviceModelProfile(
         // The captured device reports model_display "U7-Pro-XG-B" in its informs.
         ["U7-Pro-XG-B"] = U7ProXG,
 
+        // Captured: inform-u7-pro.json / setparam-u7-pro-baseline.json.
+        ["U7PRO"] = U7Pro,
+        ["U7-Pro"] = U7Pro,
+
         // Captured: inform-usw-flex-2-5g-8.json / setparam-usw-flex-2-5g-8-baseline.json.
         ["USM25G8P"] = UswFlex25G8P,
         // Captured: inform-usm25g8-nonp.json / setparam-usm25g8-nonp-baseline.json.
@@ -364,6 +368,19 @@ public sealed record DeviceModelProfile(
     // Property, not a field: the catalog initializer above references it,
     // and a static field declared after the catalog would still be null at
     // catalog init time.
+    private static DeviceModelProfile U7Pro => new(
+        "U7PRO",
+        DeviceModelKind.AccessPoint,
+        CountryCode: "840",
+        Ports: [new SwitchPortProfile(1, "Port 1"), new SwitchPortProfile(2, "Port 2")],
+        Radios: [],
+        Etherlight: false,
+        Rps: false,
+        Lcm: false,
+        SwitchAclComment: false,
+        SshIfname: "br0",
+        UplinkIfname: "br0");
+
     private static DeviceModelProfile U7ProXG => new(
         "U7-Pro-XG",
         DeviceModelKind.AccessPoint,

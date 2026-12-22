@@ -123,6 +123,24 @@ public class UnifiControllerApiTests
     }
 
     [Fact]
+    public async Task GetExpectedSystemCfg_ReadsOrderedDiagnosticLines()
+    {
+        var handler = new StubHandler(request =>
+            request.Method == HttpMethod.Get
+                ? Ok("""{"expected_system_cfg":["radio.1.phyname=wifi0","aaa.1.id=ssid","aaa.1.wpa.psk=secret"]}""")
+                : Ok());
+        var api = new UnifiControllerApi(
+            new HttpClient(handler) { BaseAddress = new Uri("https://controller.test:8443") },
+            "admin", "secret");
+
+        var config = await api.GetExpectedSystemCfgAsync(
+            "default", "24:5a:4c:10:00:40", CancellationToken.None);
+
+        Assert.Equal("radio.1.phyname=wifi0\naaa.1.id=ssid\naaa.1.wpa.psk=secret\n", config);
+        Assert.Equal("/diag/s/default/device/24:5a:4c:10:00:40", handler.Requests[1].Path);
+    }
+
+    [Fact]
     public async Task GetDevice_MissingDevice_ReturnsNull()
     {
         var handler = new StubHandler(_ => Ok());

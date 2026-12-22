@@ -6,6 +6,7 @@ using OpenInform.Core.Config;
 using OpenInform.Data;
 using OpenInform.Data.Entities;
 using OpenInform.Server.Configuration;
+using OpenInform.Server.Security;
 using OpenInform.Server.Services.SshHardening;
 
 namespace OpenInform.Server.Services;
@@ -23,6 +24,7 @@ public sealed class ProvisionService(
     IOptions<OpenInformOptions> options,
     ControllerIdentityService identity,
     ISshProvisioningPolicy sshPolicy,
+    ISecretProtector secretProtector,
     ILogger<ProvisionService> logger)
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
@@ -122,6 +124,10 @@ public sealed class ProvisionService(
                 StringComparer.OrdinalIgnoreCase),
             PortOverrides = PortIntentMapper.ParseOverrides(device.PortOverridesJson),
             EtherlightNetworkColors = DeviceIntentMapper.ParseEtherlightColors(device.EtherlightNetworkColorsJson),
+            ApMigrationProfile = device.ProtectedApMigrationProfile is null
+                ? null
+                : JsonSerializer.Deserialize<ApMigrationProfile>(
+                    secretProtector.Unprotect(device.ProtectedApMigrationProfile), JsonOptions),
             SyslogIp = ControllerHost(),
             SyslogEncryptionKey = device.AuthkeyHex, // scrubbed in fixtures; placeholder
         };

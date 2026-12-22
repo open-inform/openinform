@@ -76,6 +76,24 @@ public sealed class UnifiControllerApi : IUnifiControllerApi
         return null;
     }
 
+    public async Task<string> GetExpectedSystemCfgAsync(string site, string mac, CancellationToken ct)
+    {
+        await LoginAsync(ct);
+        using var response = await http.GetAsync($"/diag/s/{site}/device/{mac}", ct);
+        response.EnsureSuccessStatusCode();
+        using var doc = await JsonDocument.ParseAsync(
+            await response.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
+        if (!doc.RootElement.TryGetProperty("expected_system_cfg", out var config))
+            throw new InvalidOperationException("UniFi diagnostics did not include expected_system_cfg");
+        if (config.ValueKind == JsonValueKind.String)
+            return config.GetString() ?? "";
+        if (config.ValueKind != JsonValueKind.Array)
+            throw new InvalidOperationException("UniFi expected_system_cfg has an unsupported format");
+        var lines = config.EnumerateArray().Select(line => line.GetString()
+            ?? throw new InvalidOperationException("UniFi expected_system_cfg contains a non-string line"));
+        return string.Join('\n', lines) + "\n";
+    }
+
     private Task LoginAsync(CancellationToken ct)
     {
         if (string.IsNullOrEmpty(user) || string.IsNullOrEmpty(password))

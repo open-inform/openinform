@@ -73,6 +73,16 @@ authenticated admin boundary as other configuration writes. A caller that can
 supply device keys has the same authority as one that can read the neighbor
 database, so do not expose it as a separate unauthenticated service.
 
+For `U7PRO`, the import must also include `apMigrationProfile`: an ordered,
+validated per-device profile built from the neighbor's current
+`expected_system_cfg`. It preserves radios, WPA2/WPA3 SSIDs, mesh settings,
+and platform intent that the site-wide Wi-Fi model cannot represent.
+OpenInform encrypts this profile with its installation key, excludes it from
+device API responses, and rejects a `U7PRO` import that omits it. Controller
+identity, inform endpoint, configuration-version, and checksum fields are not
+imported as device intent. The original controller remains the recovery point
+until the new configuration is acknowledged and independently verified.
+
 ## Move back to UniFi
 
 `POST /api/devices/{mac}/migrate` accepts a JSON body containing `informUrl`:

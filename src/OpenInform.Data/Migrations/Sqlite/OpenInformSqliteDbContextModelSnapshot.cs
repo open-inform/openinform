@@ -156,6 +156,9 @@ namespace OpenInform.Data.Migrations.Sqlite
                     b.Property<string>("PortOverridesJson")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("ProtectedApMigrationProfile")
+                        .HasColumnType("TEXT");
+
                     b.Property<bool>("ProvisionAckPending")
                         .HasColumnType("INTEGER");
 

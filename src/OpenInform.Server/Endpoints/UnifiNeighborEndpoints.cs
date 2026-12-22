@@ -1,6 +1,8 @@
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using OpenInform.Core.Adoption;
+using OpenInform.Core.Config;
 using OpenInform.Data;
 using OpenInform.Data.Entities;
 using OpenInform.Server.Configuration;
@@ -19,6 +21,8 @@ namespace OpenInform.Server.Endpoints;
 /// </summary>
 public static class UnifiNeighborEndpoints
 {
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+
     public static void MapUnifiNeighborEndpoints(this IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/api/unifi-neighbor")
@@ -173,11 +177,12 @@ public static class UnifiNeighborEndpoints
 
     public sealed record ImportRequest(
         string AuthkeyHex, string? CfgVersion, string? Name, string? Model,
-        string? ModelDisplay, string? Ip, string? FirmwareVersion);
+        string? ModelDisplay, string? Ip, string? FirmwareVersion,
+        JsonElement? ApMigrationProfile);
 
     private static async Task<IResult> ImportDeviceAsync(
         string mac, ImportRequest? request, OpenInformDbContext db,
-        ILoggerFactory loggerFactory, CancellationToken ct)
+        ISecretProtector secretProtector, ILoggerFactory loggerFactory, CancellationToken ct)
     {
         if (!MacAddress.TryNormalize(mac, out var normalized))
             return Results.BadRequest(new { error = "Invalid MAC address" });
@@ -185,13 +190,36 @@ public static class UnifiNeighborEndpoints
             return Results.BadRequest(new { error = "Import data is required" });
         try
         {
-            if (request.AuthkeyHex.Length != 32) throw new FormatException();
+            if (request.AuthkeyHex is null || request.AuthkeyHex.Length != 32)
+                throw new FormatException();
             Convert.FromHexString(request.AuthkeyHex);
         }
-        catch (FormatException)
+        catch (Exception ex) when (ex is FormatException or ArgumentNullException)
         {
             return Results.BadRequest(new { error = "authkeyHex must be 32 hexadecimal characters" });
         }
+
+        ApMigrationProfile? apProfile = null;
+        if (request.ApMigrationProfile is { } profileElement
+            && profileElement.ValueKind is not JsonValueKind.Null and not JsonValueKind.Undefined)
+        {
+            try
+            {
+                apProfile = profileElement.Deserialize<ApMigrationProfile>(JsonOptions)
+                    ?? throw new ArgumentException("AP migration profile is required.");
+                apProfile.Validate();
+            }
+            catch (Exception ex) when (ex is JsonException or ArgumentException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        }
+        var isU7Pro = string.Equals(request.Model, "U7PRO", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(request.ModelDisplay, "U7-Pro", StringComparison.OrdinalIgnoreCase);
+        if (isU7Pro && apProfile is null)
+            return Results.BadRequest(new { error = "U7PRO import requires its per-device AP migration profile" });
+        if (!isU7Pro && apProfile is not null)
+            return Results.BadRequest(new { error = "AP migration profile does not match the imported model" });
 
         var existing = await db.Devices.SingleOrDefaultAsync(d => d.MAC == normalized, ct);
         if (existing is not null &&
@@ -203,14 +231,22 @@ public static class UnifiNeighborEndpoints
             normalized, request.Name, request.Model, request.ModelDisplay,
             request.Ip, request.FirmwareVersion, Adopted: true, LastSeen: null,
             InformUrl: null, request.CfgVersion, request.AuthkeyHex);
-        await SeedPendingDeviceAsync(db, normalized, theirs, existing, ct);
+        var device = await SeedPendingDeviceAsync(db, normalized, theirs, existing, ct);
+        device.ProtectedApMigrationProfile = apProfile is null
+            ? null
+            : secretProtector.Protect(JsonSerializer.Serialize(apProfile, JsonOptions));
         await db.SaveChangesAsync(ct);
         loggerFactory.CreateLogger("OpenInform.UnifiNeighbor")
             .LogInformation("dev[{Mac}] migration import seeded with preserved key", normalized);
-        return Results.Accepted(value: new { mac = normalized, state = nameof(DeviceState.Pending) });
+        return Results.Accepted(value: new
+        {
+            mac = normalized,
+            state = nameof(DeviceState.Pending),
+            apMigrationProfile = apProfile is not null,
+        });
     }
 
-    private static async Task SeedPendingDeviceAsync(
+    private static async Task<Device> SeedPendingDeviceAsync(
         OpenInformDbContext db, string normalized, UnifiNeighborDevice theirs,
         Device? existing, CancellationToken ct)
     {
@@ -232,6 +268,7 @@ public static class UnifiNeighborEndpoints
         device.ProvisionAckPending = false;
         device.LastPushedSystemCfg = null;
         if (existing is null) db.Devices.Add(device);
+        return device;
     }
 
     /// <summary>

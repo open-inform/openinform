@@ -52,6 +52,9 @@ public class Device
     // Null inherits model colors; an empty list disables network-color entries.
     public string? EtherlightNetworkColorsJson { get; set; }
 
+    // Encrypted per-device AP migration intent; never returned by the device API.
+    public string? ProtectedApMigrationProfile { get; set; }
+
     // Provision drift tracking (docs/protocol/06-config-push.md):
     // ProvisionPending = a push is queued (adopt / admin re-push);
     // ProvisionAckPending = a push went out and the device has not yet

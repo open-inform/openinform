@@ -249,7 +249,7 @@
             "bw": 20,
             "center_freq": 2462,
             "channel": 11,
-            "essid": "OpenInform-Example",
+            "essid": "OpenInform-Example-03",
             "freq": 2462,
             "fw_version": "",
             "is_adhoc": false,
@@ -290,7 +290,7 @@
             "bw": 20,
             "center_freq": 2462,
             "channel": 11,
-            "essid": "OpenInform-Example",
+            "essid": "OpenInform-Example-03",
             "freq": 2462,
             "fw_version": "",
             "is_adhoc": false,
@@ -489,7 +489,7 @@
         "bw": 160,
         "ccq": 0,
         "channel": 117,
-        "essid": "openinform-fixture-vwire-24",
+        "essid": "OpenInform-Example-08",
         "extchannel": -1,
         "id": "user",
         "mac_filter_rejections": 0,
@@ -556,9 +556,9 @@
         "bw": 160,
         "ccq": 0,
         "channel": 117,
-        "essid": "openinform-fixture-mesh-24",
+        "essid": "OpenInform-Example-07",
         "extchannel": -1,
-        "id": "f6ddf662c9acbdb134f1a1de",
+        "id": "OpenInform-Example-06",
         "is_guest": false,
         "is_wep": false,
         "mac_filter_rejections": 0,
@@ -619,7 +619,7 @@
         "usage": "user",
         "wifi_tx_attempts": 0,
         "wifi_tx_dropped": 0,
-        "wlanconf_id": "f6ddf662c9acbdb134f1a1de"
+        "wlanconf_id": "OpenInform-Example-06"
       },
       {
         "ap_mac": "94:2a:6f:10:01:40",
@@ -628,9 +628,9 @@
         "bw": 160,
         "ccq": 0,
         "channel": 117,
-        "essid": "example5",
+        "essid": "OpenInform-Example-045",
         "extchannel": -1,
-        "id": "36afc6d545bc305a9e044d72",
+        "id": "OpenInform-Example-03-01",
         "is_guest": false,
         "is_wep": false,
         "mac_filter_rejections": 0,
@@ -691,7 +691,7 @@
         "usage": "user",
         "wifi_tx_attempts": 0,
         "wifi_tx_dropped": 0,
-        "wlanconf_id": "36afc6d545bc305a9e044d72"
+        "wlanconf_id": "OpenInform-Example-03-01"
       },
       {
         "avg_client_signal": -1,
@@ -699,7 +699,7 @@
         "bw": 80,
         "ccq": 0,
         "channel": 161,
-        "essid": "openinform-fixture-vwire-24",
+        "essid": "OpenInform-Example-08",
         "extchannel": -1,
         "id": "user",
         "mac_filter_rejections": 0,
@@ -766,9 +766,9 @@
         "bw": 80,
         "ccq": 0,
         "channel": 161,
-        "essid": "openinform-fixture-mesh-24",
+        "essid": "OpenInform-Example-07",
         "extchannel": -1,
-        "id": "f6ddf662c9acbdb134f1a1de",
+        "id": "OpenInform-Example-06",
         "is_guest": false,
         "is_wep": false,
         "mac_filter_rejections": 0,
@@ -829,7 +829,7 @@
         "usage": "user",
         "wifi_tx_attempts": 0,
         "wifi_tx_dropped": 0,
-        "wlanconf_id": "f6ddf662c9acbdb134f1a1de"
+        "wlanconf_id": "OpenInform-Example-06"
       },
       {
         "ap_mac": "94:2a:6f:10:01:40",
@@ -838,9 +838,9 @@
         "bw": 80,
         "ccq": 0,
         "channel": 161,
-        "essid": "example5",
+        "essid": "OpenInform-Example-045",
         "extchannel": -1,
-        "id": "36afc6d545bc305a9e044d72",
+        "id": "OpenInform-Example-03-01",
         "is_guest": false,
         "is_wep": false,
         "mac_filter_rejections": 0,
@@ -901,7 +901,7 @@
         "usage": "user",
         "wifi_tx_attempts": 0,
         "wifi_tx_dropped": 0,
-        "wlanconf_id": "36afc6d545bc305a9e044d72"
+        "wlanconf_id": "OpenInform-Example-03-01"
       },
       {
         "ap_mac": "94:2a:6f:10:01:40",
@@ -910,8 +910,8 @@
         "bw": 20,
         "ccq": 0,
         "channel": 11,
-        "essid": "openinform-fixture-mesh-24",
-        "id": "f6ddf662c9acbdb134f1a1de",
+        "essid": "OpenInform-Example-07",
+        "id": "OpenInform-Example-06",
         "is_guest": false,
         "is_wep": false,
         "mac_filter_rejections": 0,
@@ -972,7 +972,7 @@
         "usage": "user",
         "wifi_tx_attempts": 0,
         "wifi_tx_dropped": 0,
-        "wlanconf_id": "f6ddf662c9acbdb134f1a1de"
+        "wlanconf_id": "OpenInform-Example-06"
       },
       {
         "ap_mac": "94:2a:6f:10:01:40",
@@ -981,8 +981,8 @@
         "bw": 20,
         "ccq": 0,
         "channel": 11,
-        "essid": "example",
-        "id": "442d6829c5046dc85b8876e4",
+        "essid": "OpenInform-Example-04",
+        "id": "OpenInform-Example-03-02",
         "is_guest": false,
         "is_wep": false,
         "mac_filter_rejections": 0,
@@ -1043,7 +1043,7 @@
         "usage": "user",
         "wifi_tx_attempts": 0,
         "wifi_tx_dropped": 0,
-        "wlanconf_id": "442d6829c5046dc85b8876e4"
+        "wlanconf_id": "OpenInform-Example-03-02"
       }
     ],
     "version": "8.7.11.19419",

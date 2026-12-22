@@ -167,6 +167,9 @@ namespace OpenInform.Data.Migrations.MySql
                     b.Property<string>("PortOverridesJson")
                         .HasColumnType("longtext");
 
+                    b.Property<string>("ProtectedApMigrationProfile")
+                        .HasColumnType("longtext");
+
                     b.Property<bool>("ProvisionAckPending")
                         .HasColumnType("tinyint(1)");
 

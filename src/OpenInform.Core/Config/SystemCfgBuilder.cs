@@ -37,6 +37,16 @@ public static class SystemCfgBuilder
         var profile = DeviceModelProfile.ForModel(device.ModelDisplay) ?? DeviceModelProfile.ForModel(device.Model);
         if (profile is null)
             return null;
+        if (string.Equals(profile.Model, "U7PRO", StringComparison.Ordinal)
+            && ctx.ApMigrationProfile is null)
+            return null;
+        if (ctx.ApMigrationProfile is not null)
+        {
+            if (profile.Kind != DeviceModelKind.AccessPoint
+                || !string.Equals(profile.Model, ctx.ApMigrationProfile.Model, StringComparison.OrdinalIgnoreCase))
+                throw new ArgumentException("AP migration profile does not match the device model.");
+            return new ProvisionResult(ctx.ApMigrationProfile.Render(ctx), null);
+        }
 
         var lines = new List<string>(512);
         EmitUnifi(lines, ctx, profile);
