@@ -283,10 +283,12 @@ async function initialize() {
 function start() {
   if (refreshTimer !== null) {
     refresh();
+    refreshProtectInventory();
     return;
   }
   refreshTimer = setInterval(refresh, 5000);
   initialize();
+  startProtectInventory();
 }
 
 document.addEventListener("click", event => {

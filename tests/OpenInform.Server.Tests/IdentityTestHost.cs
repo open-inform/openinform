@@ -26,7 +26,7 @@ internal sealed class IdentityTestHost : IAsyncDisposable
     private readonly SqliteConnection _connection;
     private readonly IHost _host;
 
-    public IdentityTestHost(bool configureLegacyKey = true)
+    public IdentityTestHost(bool configureLegacyKey = true, bool allowInsecureCookies = false)
     {
         Time = new ManualTimeProvider(new DateTimeOffset(2026, 12, 9, 12, 0, 0, TimeSpan.Zero));
         _connection = new SqliteConnection("Data Source=:memory:");
@@ -37,7 +37,10 @@ internal sealed class IdentityTestHost : IAsyncDisposable
             {
                 services.AddRouting();
                 services.Configure<AdminOptions>(options =>
-                    options.ApiKey = configureLegacyKey ? LegacyKey : null);
+                {
+                    options.ApiKey = configureLegacyKey ? LegacyKey : null;
+                    options.AllowInsecureCookies = allowInsecureCookies;
+                });
                 services.AddDbContext<OpenInformDbContext>(options => options.UseSqlite(_connection));
                 services.AddSingleton<ISecretProtector, TestSecretProtector>();
                 services.AddSingleton<TimeProvider>(Time);
@@ -68,7 +71,16 @@ internal sealed class IdentityTestHost : IAsyncDisposable
     }
 
     public ManualTimeProvider Time { get; }
-    public HttpClient Client { get; }
+    public HttpClient Client { get; private set; }
+
+    public void UseHttpBaseAddress()
+    {
+        Client.Dispose();
+        Client = _host.GetTestClient();
+        Client.BaseAddress = new Uri("http://localhost");
+    }
+
+    public void ClearCookie() => Cookie = null;
     public string? Cookie { get; private set; }
     public string? LastSetCookie { get; private set; }
 
@@ -101,6 +113,15 @@ internal sealed class IdentityTestHost : IAsyncDisposable
         response.EnsureSuccessStatusCode();
         using var json = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync());
         return json.RootElement.GetProperty("id").GetInt32();
+    }
+
+    public async Task<string> LoginAndCaptureSessionAsync(string username = "admin", string password = StrongPassword)
+    {
+        using var response = await RequestAsync(HttpMethod.Post, "/api/auth/login",
+            new { username, password }, false);
+        response.EnsureSuccessStatusCode();
+        Assert.NotNull(LastSetCookie);
+        return LastSetCookie;
     }
 
     public async Task LoginAsync(string username = "admin", string password = StrongPassword)

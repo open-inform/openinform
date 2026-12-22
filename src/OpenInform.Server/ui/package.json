@@ -4,7 +4,8 @@
   "private": true,
   "description": "Maintenance-only asset copy for the checked-in OpenInform browser UI",
   "scripts": {
-    "copy-assets": "node copy-assets.mjs"
+    "copy-assets": "node copy-assets.mjs",
+    "test": "node --test protect.test.cjs"
   },
   "dependencies": {
     "@xterm/addon-attach": "0.12.0",

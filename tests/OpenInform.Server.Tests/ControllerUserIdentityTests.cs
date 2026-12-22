@@ -37,6 +37,37 @@ public sealed class ControllerUserIdentityTests
     }
 
     [Fact]
+    public async Task Login_OverHttp_DefaultsToSecureCookieAndDoesNotStick()
+    {
+        await using var host = new IdentityTestHost();
+        await host.BootstrapAsync();
+        host.UseHttpBaseAddress();
+
+        var cookie = await host.LoginAndCaptureSessionAsync();
+        Assert.Contains("Secure", cookie, StringComparison.OrdinalIgnoreCase);
+
+        // Simulate a browser dropping a Secure cookie on an http:// origin.
+        host.ClearCookie();
+        using var me = await host.RequestAsync(HttpMethod.Get, "/api/auth/me");
+        Assert.Equal(HttpStatusCode.Unauthorized, me.StatusCode);
+    }
+
+    [Fact]
+    public async Task Login_OverHttp_AllowInsecureCookiesKeepsSessionAuthenticated()
+    {
+        await using var host = new IdentityTestHost(allowInsecureCookies: true);
+        await host.BootstrapAsync();
+        host.UseHttpBaseAddress();
+
+        var cookie = await host.LoginAndCaptureSessionAsync();
+        Assert.DoesNotContain("Secure", cookie, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("HttpOnly", cookie, StringComparison.OrdinalIgnoreCase);
+
+        using var me = await host.RequestAsync(HttpMethod.Get, "/api/auth/me");
+        Assert.Equal(HttpStatusCode.OK, me.StatusCode);
+    }
+
+    [Fact]
     public async Task Login_IssuesSecureSessionAndLogoutClearsIt()
     {
         await using var host = new IdentityTestHost();

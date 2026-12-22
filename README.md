@@ -126,6 +126,7 @@ Replace each configuration colon with a double underscore: for example,
 | JSON setting | Environment variable | Default or value |
 | --- | --- | --- |
 | `Admin:ApiKey` | `Admin__ApiKey` | Empty; required for admin API access |
+| `Admin:AllowInsecureCookies` | `Admin__AllowInsecureCookies` | `false`; set `true` only on explicit plain-HTTP test deployments so session cookies are not marked `Secure` |
 | `Database:Provider` | `Database__Provider` | `Sqlite`; also supports `MySql` |
 | `Database:ConnectionString` | `Database__ConnectionString` | `Data Source=openinform.db` |
 | `Kestrel:Endpoints:Http:Url` | `Kestrel__Endpoints__Http__Url` | Set to bind an HTTP listener, such as `http://0.0.0.0:8080` |
@@ -223,6 +224,17 @@ with a fresh TOTP step-up (five-minute lifetime, established through
 headers. The legacy `Admin:ApiKey` does not carry a step-up claim and receives
 HTTP 403 on these endpoints. See
 [Uplink lease events](docs/uplink-events.md).
+
+### UniFi Protect companion
+
+The `ProtectCompanion` section is disabled by default. When enabled against a
+Protect `7.4.119` console's local integration API, it provides a read-only
+gateway and sensor inventory on `GET /api/protect-companion/inventory` and in
+the web UI. It can pin an exact SHA-256 certificate fingerprint for self-signed
+consoles and otherwise uses standard platform TLS validation. It does not
+perform adoption, sensor pairing, alarms, configuration, or firmware
+operations. See [Protect companion](docs/protect-companion.md) for the
+configuration and safety boundary.
 
 ## Admin and device HTTP surfaces
 

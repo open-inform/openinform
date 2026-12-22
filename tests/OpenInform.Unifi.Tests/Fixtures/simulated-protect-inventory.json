@@ -1,0 +1,26 @@
+{
+  "schema": "openinform.simulated-protect-inventory.v1",
+  "assumption": "SIMULATED ONLY - not a UniFi Protect API schema or compatibility claim.",
+  "snapshot": {
+    "source": "https://protect-console.example.test",
+    "observedAtUtc": "2026-01-02T03:04:05Z",
+    "objects": [
+      {
+        "externalId": "gateway-sim-001",
+        "kind": "Gateway",
+        "displayName": "Simulated gateway",
+        "model": "SIMULATED-MODEL",
+        "firmwareVersion": "0.0.0-simulated",
+        "status": "simulated-ready"
+      },
+      {
+        "externalId": "sensor-sim-001",
+        "kind": "Sensor",
+        "displayName": "Simulated sensor",
+        "model": "SIMULATED-SENSOR",
+        "firmwareVersion": "0.0.0-simulated",
+        "status": "simulated-ready"
+      }
+    ]
+  }
+}

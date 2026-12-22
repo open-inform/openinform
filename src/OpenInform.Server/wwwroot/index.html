@@ -43,6 +43,26 @@
     </table>
   </section>
 
+  <section aria-labelledby="protect-heading">
+    <h2 id="protect-heading">UniFi Protect inventory</h2>
+    <p class="muted">Read-only gateway and sensor inventory from the official Protect integration API. Adoption, pairing, alarms, configuration, and firmware remain with the official Protect console.</p>
+    <div class="dialog-buttons">
+      <button id="protect-refresh" type="button">Refresh inventory</button>
+      <span id="protect-state" class="badge">loading...</span>
+    </div>
+    <p id="protect-message" class="muted" role="status"></p>
+    <div class="table-scroll">
+      <table id="protect-inventory">
+        <thead>
+          <tr><th>Type</th><th>Name</th><th>Model</th><th>Status</th><th>External ID</th></tr>
+        </thead>
+        <tbody id="protect-inventory-body">
+          <tr><td colspan="5" class="muted">loading...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
   <section id="neighbor-section" hidden>
     <h2>UniFi controller on this box</h2>
     <p class="muted">Devices the co-located UniFi application manages (read-only view of its database).
@@ -278,7 +298,7 @@
   </div>
 </dialog>
 
-<footer class="muted">auto-refresh every 5 s |
+<footer class="muted">devices auto-refresh every 5 s; Protect inventory every 15 s |
   <a href="https://github.com/open-inform/openinform">Source</a> |
   <a href="https://www.gnu.org/licenses/agpl-3.0.html">AGPL-3.0-only</a>; provided without warranty.</footer>
 <script src="vendor/xterm.js"></script>
@@ -287,6 +307,7 @@
 <script src="auth.js"></script>
 <script src="terminal.js"></script>
 <script src="ssh.js"></script>
+<script src="protect.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
