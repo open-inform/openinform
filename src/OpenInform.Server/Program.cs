@@ -12,6 +12,7 @@ using OpenInform.Server.Services.SshHardening;
 using OpenInform.Server.Services.SshTerminal;
 using OpenInform.Unifi;
 using OpenInform.Unifi.Mongo;
+using OpenInform.Unifi.Protect;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -27,6 +28,11 @@ builder.Services.Configure<OpenInformOptions>(builder.Configuration.GetSection(O
 builder.Services.Configure<UplinkOptions>(builder.Configuration.GetSection(UplinkOptions.SectionName));
 builder.Services.Configure<FirmwareOptions>(builder.Configuration.GetSection(FirmwareOptions.SectionName));
 builder.Services.Configure<UnifiNeighborOptions>(builder.Configuration.GetSection(UnifiNeighborOptions.SectionName));
+builder.Services.AddOptions<ProtectCompanionOptions>()
+    .Bind(builder.Configuration.GetSection(ProtectCompanionOptions.SectionName))
+    .Validate(options => options.Validate().Count == 0,
+        "Protect companion configuration is disabled or invalid.")
+    .ValidateOnStart();
 
 builder.Services.AddSingleton<AdoptionStateMachine>();
 builder.Services.AddSingleton<AdoptionIntentStore>();
@@ -51,6 +57,24 @@ builder.Services.AddSingleton<IUnifiControllerApi>(sp =>
     var o = sp.GetRequiredService<IOptions<UnifiNeighborOptions>>().Value;
     return UnifiControllerApi.Create(o.ApiBaseUrl, o.AdminUser, o.AdminPassword);
 });
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<ProtectCompanionSnapshotStore>();
+builder.Services.AddHttpClient("ProtectCompanion", (sp, client) =>
+{
+    var o = sp.GetRequiredService<IOptions<ProtectCompanionOptions>>().Value;
+    if (o.RequestTimeoutSeconds is >= 1 and <= 300)
+        client.Timeout = TimeSpan.FromSeconds(o.RequestTimeoutSeconds);
+    if (!string.IsNullOrWhiteSpace(o.ConsoleBaseUrl) && o.Validate().Count == 0)
+        client.BaseAddress = o.CreateConsoleBaseUri();
+}).ConfigurePrimaryHttpMessageHandler(sp =>
+    ProtectCertificatePinning.CreateHttpMessageHandler(
+        sp.GetRequiredService<IOptions<ProtectCompanionOptions>>().Value.PinnedCertificateSha256));
+builder.Services.AddSingleton<IProtectInventorySource>(sp =>
+    new ProtectIntegrationInventorySource(
+        sp.GetRequiredService<IHttpClientFactory>().CreateClient("ProtectCompanion"),
+        sp.GetRequiredService<IOptions<ProtectCompanionOptions>>().Value,
+        sp.GetRequiredService<TimeProvider>()));
+builder.Services.AddHostedService<ProtectCompanionPoller>();
 builder.Services.AddHostedService<DiscoveryResponder>();
 
 var app = builder.Build();
@@ -73,7 +97,11 @@ app.UseControllerIdentity();
 
 // The minimal admin GUI: static files from wwwroot, index.html at /.
 app.UseDefaultFiles();
-app.UseStaticFiles();
+app.UseStaticFiles(new StaticFileOptions
+{
+    OnPrepareResponse = ctx =>
+        ctx.Context.Response.Headers.CacheControl = "no-cache"
+});
 
 app.MapGet("/healthz/db", async (OpenInformDbContext db, CancellationToken ct) =>
 {
@@ -93,6 +121,7 @@ app.MapDeviceUplinkEndpoints();
 app.MapUplinkEventEndpoints();
 app.MapUplinkBoxEndpoints();
 app.MapUnifiNeighborEndpoints();
+app.MapProtectCompanionEndpoints();
 app.MapIdentityEndpoints();
 app.MapSshCredentialEndpoints();
 app.MapSshHardeningEndpoints();

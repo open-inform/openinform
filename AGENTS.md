@@ -14,6 +14,8 @@ duplicate its implementation here.
   tests, DeviceSim, and firmware metadata.
 - `docs/neighbor-migration.md` defines co-located UniFi moves and the
   factory-key release behavior.
+- `docs/protect-companion.md` defines the read-only Protect companion boundary,
+  supported Protect version, and TLS trust configuration.
 - `docs/firmware-upgrades.md` defines the operator-managed image store and
   upgrade lifecycle.
 - `docs/ssh-management.md` defines SSH identity, credential, broker, grant,

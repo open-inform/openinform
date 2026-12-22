@@ -4,8 +4,10 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
 using OpenInform.Data;
 using OpenInform.Data.Entities;
+using OpenInform.Server.Configuration;
 using OpenInform.Server.Security;
 
 namespace OpenInform.Server.Services.Identity;
@@ -41,6 +43,13 @@ public static class ControllerIdentityExtensions
                     return Task.CompletedTask;
                 };
                 options.Events.OnValidatePrincipal = ValidatePrincipalAsync;
+            });
+
+        services.AddOptions<CookieAuthenticationOptions>(ControllerIdentityDefaults.AuthenticationScheme)
+            .Configure<IOptions<AdminOptions>>((options, admin) =>
+            {
+                if (admin.Value.AllowInsecureCookies)
+                    options.Cookie.SecurePolicy = CookieSecurePolicy.None;
             });
 
         services.AddAuthorization(options =>

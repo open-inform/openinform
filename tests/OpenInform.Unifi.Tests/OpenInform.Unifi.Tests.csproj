@@ -22,4 +22,8 @@
     <ProjectReference Include="..\..\src\OpenInform.Unifi\OpenInform.Unifi.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Include="Fixtures\**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

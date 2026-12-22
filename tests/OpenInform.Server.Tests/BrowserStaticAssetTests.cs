@@ -20,6 +20,7 @@ public sealed class BrowserStaticAssetTests
     [Theory]
     [InlineData("app.js")]
     [InlineData("auth.js")]
+    [InlineData("protect.js")]
     [InlineData("ssh.js")]
     [InlineData("terminal.js")]
     [InlineData("port-intent.js")]
@@ -74,6 +75,30 @@ public sealed class BrowserStaticAssetTests
         Assert.Contains("Queue provisioning separately", script);
         Assert.DoesNotContain("innerHTML", script);
         Assert.DoesNotContain("insertAdjacentHTML", script);
+    }
+
+    [Fact]
+    public void StaticFilesRequireRevalidationSoUpgradesAreNotHiddenByCache()
+    {
+        var program = ReadRepositoryFile("src/OpenInform.Server/Program.cs");
+        Assert.Contains("UseStaticFiles(new StaticFileOptions", program);
+        Assert.Contains("\"no-cache\"", program);
+    }
+
+    [Fact]
+    public void ProtectInventoryUsesReadOnlyRequestsAndExplicitStateElements()
+    {
+        var html = ReadRepositoryFile("src/OpenInform.Server/wwwroot/index.html");
+        var script = ReadRepositoryFile("src/OpenInform.Server/wwwroot/protect.js");
+
+        Assert.Contains("protect-inventory-body", html);
+        Assert.Contains("protect-message", html);
+        Assert.Contains("<script src=\"protect.js\"></script>", html);
+        Assert.Contains("apiFetch(\"/api/protect-companion/inventory\")", script);
+        Assert.DoesNotContain("sendJson(", script);
+        Assert.DoesNotContain("method:", script);
+        Assert.Contains("payload.stale", script);
+        Assert.Contains("snapshot.isSimulated", script);
     }
 
     [Fact]
