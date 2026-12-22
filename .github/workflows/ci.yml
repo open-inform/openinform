@@ -23,13 +23,20 @@ jobs:
       - name: Check DCO sign-offs
         shell: bash
         run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            range="${{ github.event.pull_request.base.sha }}..HEAD"
+          elif [ "${{ github.event.before }}" = "0000000000000000000000000000000000000000" ]; then
+            range="origin/main..HEAD"
+          else
+            range="${{ github.event.before }}..HEAD"
+          fi
           failed=0
           while read -r commit; do
             if ! git log -1 --format=%B "$commit" | grep -Eq '^Signed-off-by: .+ <[^>]+>$'; then
               echo "Missing DCO sign-off: $commit"
               failed=1
             fi
-          done < <(git rev-list --no-merges HEAD)
+          done < <(git rev-list --no-merges "$range")
           exit "$failed"
 
       - name: Set up .NET
