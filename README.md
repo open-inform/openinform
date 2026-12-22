@@ -2,13 +2,45 @@
 
 OpenInform is a self-hosted switch and wireless controller implementing the
 UniFi device-facing protocol. It includes device discovery and adoption,
-configuration provisioning, firmware upgrades, a browser administration UI,
-optional NetBox synchronization, and migration support for a co-located UniFi
-controller.
+configuration provisioning for a growing catalog of switch and access-point
+models, expanded port intent (VLANs, PoE, mirror, speed/duplex, LLDP-MED, STP,
+and etherlight colors), firmware upgrades, a browser administration UI,
+optional NetBox synchronization, key-preserving migration to and from a
+co-located UniFi controller, and simulated U5G mobile-broadband uplink
+provisioning with per-box authenticated lease and rollback events.
 
 Protocol research and implementation use observed network traffic,
 controller-generated diagnostic outputs, interoperability testing, and
 AI-assisted analysis. No Ubiquiti software or firmware is included.
+
+## Supported models
+
+Configuration is generated only for a model with a captured profile in
+`src/OpenInform.Core/Config/DeviceModelProfile.cs`. Unknown models may be
+adopted, but OpenInform skips configuration pushes when no profile exists
+rather than sending a guessed `system_cfg`. `GET /api/supported-models` returns
+the live catalog and the exact inform strings each profile accepts.
+
+| Model | Accepted inform identifiers (`model` / `model_display`) | Evidence level and limits |
+| --- | --- | --- |
+| USW-Aggregation | `USW-Aggregation` | Original captured profile with golden and multi-VLAN tests |
+| USW Pro Max 24 | `USW-Pro-Max-24`, `USPM24` | Original profile plus board-code alias and current per-port/etherlight capture goldens; current board profile not yet apply-tested on hardware |
+| USW Pro Max 16 | `USW-Pro-Max-16`, `USPM16` | Forward adoption, configuration acknowledgement, and key-preserving return to UniFi verified on hardware |
+| USW Pro Max 48 | `USW-Pro-Max-48`, `USPM48` | Captured profile, port layout, and golden tests; live apply pending hardware availability |
+| USW Pro Aggregation | `USW-Pro-Aggregation`, `USAGGPRO` | Captured profile (28 SFP+ + 4 SFP28 ports) and golden tests; live apply and rollback on this model still pending |
+| USW Enterprise 24 PoE | `USW-Enterprise-24-PoE`, `US624P` | Captured profile (24 PoE ports + 2 SFP+ ports) and golden tests; live apply and rollback on this model still pending |
+| Switch flex board profile | `USWED36` | Captured profile and per-port VLAN system_cfg golden; live configuration apply pending |
+| ECS aggregation / USWF066 | `ECSAGG`, `USWF066` | Captured profile (48 SFP28 + 6 QSFP28 ports) and golden tests; live apply pending hardware availability |
+| Enterprise XG 24-port board profile | `USXG24` | Captured profile and mirror/port golden tests; live apply pending hardware availability |
+| U7 Pro XG / U7 Pro XG-B | `U7-Pro-XG`, `U7-Pro-XG-B` | Original captured AP profiles with golden tests |
+| U7 Pro | `U7PRO`, `U7-Pro` | Typed per-device AP migration profile (three radios, WPA2/WPA3 SSIDs, mesh). Forward adoption, configuration acknowledgement, and key preservation verified on hardware; independent rollback recovery verified, full automated runner rerun pending |
+| USW Flex 2.5G 8 / 8 PoE | `USM25G8P` (PoE) and `USM25G8` (non-PoE) | Separate profiles so PoE lines are never pushed to the non-PoE model; golden tests |
+| U5G Max Outdoor | `U5G-Max-Outdoor`, `U5GMAXO` | Simulation-only uplink provisioning plus per-box v2 lease/rollback events; live passthrough is not yet validated |
+
+Where two devices of the same model use different etherlight colors, colors
+are stored as per-device intent rather than a model default. Always test an
+exact model and firmware on spare hardware with a documented recovery path
+before relying on it in production.
 
 ## Requirements
 
@@ -159,14 +191,48 @@ The optional `UnifiNeighbor` section is disabled by default. Its settings are
 Keep the MongoDB and API addresses on loopback unless the deployment has an
 explicit secure network design. Inject the neighbor password as
 `UnifiNeighbor__AdminPassword`; never commit it. See
-[Controller migration](docs/neighbor-migration.md) for the move-in and
-release workflow.
+[Controller migration](docs/neighbor-migration.md) for the move-in, key-preserving
+return (`POST /api/devices/{mac}/migrate`), and factory-key release workflow.
+
+### Port profiles and device intent
+
+Named port profiles are managed through `/api/port-profiles`. Per-device port
+overrides and etherlight network colors are stored on each device and rendered
+through `PortIntentMapper`. Supported per-port intent includes native and
+tagged VLANs, excluded VLANs, PoE mode, enable/disable, speed and duplex
+autonegotiation, port isolation, keepalive, STP port mode, LLDP-MED, port
+security, operating mode, and mirror destination (`MirrorPort`). Profiles are
+validated against the model's captured emitter (`SwitchFastapply`,
+`SwitchLegacy`, or `AccessPoint`) before they are pushed.
+
+### U5G uplink provisioning and lease events
+
+U5G Max Outdoor (`U5G-Max-Outdoor`, `U5GMAXO`) has a simulation-only mobile
+broadband profile configured through `PUT /api/devices/{mac}/uplink` and mode
+endpoints under `/api/devices/{mac}/uplink`. Live passthrough has not been
+validated on hardware. See [U5G Primary Internet passthrough](docs/u5g-passthrough.md).
+
+Lease and rollback events from a downstream AMMUX box are delivered to
+`POST /api/uplink-events` and authenticated with per-box HMAC-SHA256 keys.
+Boxes are enrolled and managed through `/api/uplink-boxes`. Enrollment,
+rotation, revocation, and disable require a signed-in SecurityAdmin session
+with a fresh TOTP step-up (five-minute lifetime, established through
+`POST /api/auth/login`, `POST /api/auth/totp/enrollment` and
+`POST /api/auth/totp/confirmation` when TOTP is not yet enabled, then
+`POST /api/auth/step-up`); cookie-authenticated writes also require same-origin
+headers. The legacy `Admin:ApiKey` does not carry a step-up claim and receives
+HTTP 403 on these endpoints. See
+[Uplink lease events](docs/uplink-events.md).
 
 ## Admin and device HTTP surfaces
 
-All `/api` routes require `Authorization: Bearer <Admin:ApiKey>`, including
-device administration, settings, supported models, firmware image listings,
-upgrade operations, and UniFi neighbor operations.
+Admin `/api` routes accept either a controller session cookie (with named
+users and `Viewer`, `Operator`, or `SecurityAdmin` roles) or
+`Authorization: Bearer <Admin:ApiKey>` for legacy automation, which maps to
+`SecurityAdmin` without TOTP step-up. `POST /api/uplink-events` is the
+exception: it authenticates with a per-box HMAC signature instead of admin
+credentials. Sensitive operations such as port-profile writes, neighbor
+imports, and uplink re-arm or rollback enforce their specific role policy.
 
 The device-facing `POST /inform`, `GET /status`, and `GET /ident` endpoints do
 not require the admin key. Firmware downloads and `GET /healthz/db` are also
@@ -215,14 +281,19 @@ data and the firmware store on persistent storage.
 The [device onboarding cookbook](docs/device-onboarding-cookbook.md#8-worked-result-u5g-max-outdoor)
 records a real U5G Max Outdoor evaluation: pre-adoption capture, existing-key
 migration, and a cached-firmware upgrade from `7.3.34.18233` to `8.0.4.19980`.
-Modem configuration provisioning and router management were not established.
-Simulator results are not a substitute for these hardware checks.
+The [supported models](#supported-models) table above lists which switch and
+access-point models have additional hardware migration or apply evidence and
+which profiles are capture-only or simulation-only. Simulator results are not
+a substitute for hardware checks on your exact model and firmware.
 
 ## Documentation and contributing
 
 - [Protocol documentation](docs/protocol/README.md)
 - [Device onboarding cookbook](docs/device-onboarding-cookbook.md)
 - [Adding device support](docs/device-support.md)
+- [UniFi neighbor migration](docs/neighbor-migration.md)
+- [U5G Primary Internet passthrough](docs/u5g-passthrough.md)
+- [Uplink lease events](docs/uplink-events.md)
 - [Firmware upgrades](docs/firmware-upgrades.md)
 - [SSH management security architecture](docs/ssh-management.md)
 - [SSH hardening and recovery runbook](docs/ssh-hardening-runbook.md)

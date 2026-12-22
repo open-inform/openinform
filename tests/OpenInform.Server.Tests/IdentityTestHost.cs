@@ -50,6 +50,7 @@ internal sealed class IdentityTestHost : IAsyncDisposable
                 app.UseEndpoints(endpoints =>
                 {
                     endpoints.MapIdentityEndpoints();
+                    endpoints.MapPortProfileEndpoints();
                     endpoints.MapGet("/api/probe/read", () => Results.Ok())
                         .RequireAuthorization(ControllerIdentityPolicies.Viewer);
                     endpoints.MapPost("/api/probe/write", () => Results.Ok())
@@ -130,6 +131,14 @@ internal sealed class IdentityTestHost : IAsyncDisposable
     }
 
     public void UseSession(string? cookie) => Cookie = cookie;
+
+    public async Task SeedAsync(Action<OpenInformDbContext> seed)
+    {
+        using var scope = _host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<OpenInformDbContext>();
+        seed(db);
+        await db.SaveChangesAsync();
+    }
 
     public async Task<ControllerUserSnapshot> UserAsync(int id)
     {

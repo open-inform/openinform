@@ -33,6 +33,9 @@ public class Device
     // setparam carries instead of the factory default.
     public string? ReleaseInformUrl { get; set; }
 
+    // A migration changes only the inform URL; the current device key is preserved.
+    public bool ReleasePreserveAuthkey { get; set; }
+
     // Raw JSON body of the most recent inform, for debugging and capture fixtures.
     public string? LastInformJson { get; set; }
 
@@ -43,9 +46,14 @@ public class Device
     // VLANs via a separate "switchport" section, never as system_cfg keys.
     public string ProvisionMode { get; set; } = "fastapply";
 
-    // Per-port VLAN/profile assignments: JSON array of
-    // {"portIdx":N,"nativeVlanId":V,"profile":"name-or-null"}.
+    // Per-port VLAN, physical-port, and optional named-profile overrides.
     public string? PortOverridesJson { get; set; }
+
+    // Null inherits model colors; an empty list disables network-color entries.
+    public string? EtherlightNetworkColorsJson { get; set; }
+
+    // Encrypted per-device AP migration intent; never returned by the device API.
+    public string? ProtectedApMigrationProfile { get; set; }
 
     // Provision drift tracking (docs/protocol/06-config-push.md):
     // ProvisionPending = a push is queued (adopt / admin re-push);

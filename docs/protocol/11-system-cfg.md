@@ -1,14 +1,21 @@
 # 11 - system_cfg and mgmt_cfg Field Schema (Live Captures)
 
 Source: live network traffic and controller diagnostic outputs recorded in
-September 2026, with AI-assisted analysis.
+September and December 2026, with AI-assisted analysis.
 
 Devices captured (site "default"):
 
 | Model | Role in captures |
 |-------|------------------|
 | USW-Aggregation | VLAN 100 + port profile + port_idx 3 override exercised |
-| USW-Pro-Max-24 | baseline only |
+| USW-Pro-Max-16 | two current baselines and per-device etherlight intent; hardware apply unverified |
+| USW-Pro-Max-24 | current board-code baseline and per-port VLAN lines; fresh inform and hardware apply unverified |
+| USW-Pro-Max-48 | captured legacy baseline and physical-port intent; hardware apply unverified |
+| USW-Pro-Aggregation | captured legacy baseline and physical-port intent; hardware apply unverified |
+| USW-Enterprise-24-PoE | captured legacy baseline and physical-port intent; hardware apply unverified |
+| USWED36 | current board-code baseline; hardware apply unverified |
+| ECS Aggregation (USWF066) | current expected configuration; fresh inform and hardware apply unverified |
+| USXG24 | current expected configuration including port mirroring; fresh inform and hardware apply unverified |
 | U7-Pro-XG-B (AP) | new WPA2 SSID "FixtureSSID" on VLAN 100 exercised |
 | U6-series device | baseline only |
 
@@ -49,11 +56,19 @@ Fixtures produced from these captures live in
 | File | Content |
 |------|---------|
 | `inform-usw-aggregation.json` | inform request payload, USW-Aggregation |
+| `inform-usw-pro-max-16.json` | inform request payload, USW-Pro-Max-16 |
 | `inform-usw-pro-max-24.json` | inform request payload, USW-Pro-Max-24 |
+| `inform-usw-pro-max-48.json` | inform request payload, USW-Pro-Max-48 |
+| `inform-usw-pro-aggregation.json` | inform request payload, USW-Pro-Aggregation |
+| `inform-usw-enterprise-24-poe.json` | inform request payload, USW-Enterprise-24-PoE |
 | `inform-u7-pro-xg-b.json` | inform request payload, U7-Pro-XG-B |
 | `setparam-usw-aggregation-baseline.json` | system_cfg + mgmt_cfg, native VLAN only |
 | `setparam-usw-aggregation-vlan100-port3-override.json` | same, after VLAN 100 / profile / port override |
+| `setparam-usw-pro-max-16-baseline.json` | system_cfg + mgmt_cfg, 18-port model |
 | `setparam-usw-pro-max-24-baseline.json` | system_cfg + mgmt_cfg, 26-port model |
+| `setparam-usw-pro-max-48-baseline.json` | system_cfg + mgmt_cfg, 50-port legacy model |
+| `setparam-usw-pro-aggregation-baseline.json` | system_cfg + mgmt_cfg, legacy aggregation model |
+| `setparam-usw-enterprise-24-poe.json` | system_cfg + mgmt_cfg, 26-port legacy model |
 | `setparam-u7-pro-xg-b-with-fixture-ssid.json` | system_cfg + mgmt_cfg with the added SSID |
 | `diagnostics-usw-aggregation.json` | full diagnostics document (override stage) |
 | `diagnostics-u7-pro-xg-b.json` | full diagnostics document (SSID stage) |
@@ -148,11 +163,53 @@ port_idx 3 changed nothing in `switch.port.3.*`. The provisioning log
 renders a separate `switchport` section for these devices (log line
 "[provision] dev[..] rendering 'switchport'"), delivered outside
 system_cfg (consistent with the `fastapply-bg` capability in mgmt_cfg).
-Do not model port VLANs as system_cfg keys.
+Do not model port VLANs as system_cfg keys on these generations.
 
-Etherlight (USW-Pro-Max): `switch.etherlight.behavior`,
-`.brightness`, `.mode`, and per-mode color tables
-(`switch.etherlight.mode.M.color.C.id/.code/.type`).
+### Legacy switch port membership
+
+The December 2026 USW-Pro-Max-48, USW-Pro-Aggregation, and
+USW-Enterprise-24-PoE captures carry port membership directly in system_cfg:
+
+| Key | Meaning |
+|-----|---------|
+| `switch.port.N.pvid` | native VLAN |
+| `switch.vlan.V.port.N.mode` | `untagged`, `tagged`, or `exclude` membership |
+| `switch.port.N.autoneg` | autonegotiation state |
+| `switch.port.N.speed` / `.duplex` | fixed physical-port settings |
+| `switch.port.N.isolation` | port isolation |
+| `switch.port.N.poe` | PoE mode on captured PoE ports |
+
+`DeviceModelKind.SwitchLegacy` selects this emitter and returns no separate
+`SwitchportCfg`. A `fastapply-bg` capability alone is not sufficient to choose
+between legacy and fastapply output: captured models with that flag use both
+formats. Each model requires its own exact golden baseline and board-code
+alias test. The current tests compare captured lines and intent handling only;
+they do not establish hardware acceptance of a changed configuration.
+
+The current USPM24 and USWED36 board-code captures retain fastapply delivery
+and also carry `switch.port.N.vlan.*` membership lines in system_cfg.
+`FastapplyPortVlanInSystemCfg` enables that captured board-specific behavior;
+it is not inferred from the display name or capability mask.
+
+The USXG24 capture uses `switch.port.N.opmode=mirror` and
+`switch.port.N.mirror_port=D` for source port N and destination D. Mirror
+sources must remain enabled, must have a distinct enabled switch destination,
+and cannot carry nondefault VLAN membership. Fastapply provisioning rejects
+mirror intent because no fastapply mirror apply has been captured or verified.
+
+OpenInform's standalone `/port-intent.html` page edits named profiles and
+per-device overrides for both emitters. Reads require an authenticated Viewer
+or higher role; writes require a named SecurityAdmin cookie identity. Saving
+intent does not queue provisioning or change a live device.
+
+Etherlight: `switch.etherlight.behavior`, `.brightness`, `.mode`, and per-mode
+color tables (`switch.etherlight.mode.M.color.C.id/.code/.type`). Per-device
+network colors are stored separately from the model profile. The
+`/api/devices/{id}/etherlight-colors` GET and PUT contract uses a `colors`
+property: null inherits model defaults, an empty list emits no network-color
+entries, and a populated list contains unique slots 1 through 5, network IDs 0
+through 4, and six-digit RGB values. The standalone page exposes all three
+states and does not queue provisioning.
 
 RPS (USW-Pro-Max): `rps.status`, `rps.power_management_mode`,
 `rps.port.N.name`, `rps.port.N.mode`.

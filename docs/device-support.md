@@ -10,6 +10,42 @@ captures evidence before adoption, and verifies migration and firmware, see the
 [device onboarding cookbook](device-onboarding-cookbook.md). Use both guides
 when adding configuration support: the cookbook establishes the hardware
 baseline, and this guide turns reviewed evidence into a safe model profile.
+For the simulation-only U5G mobile handoff profile and its remaining hardware
+acceptance work, see [U5G Primary Internet passthrough](u5g-passthrough.md).
+The downstream lease-delivery contract is in [Uplink lease events](uplink-events.md).
+
+## Supported catalog
+
+`DeviceModelProfile` is the source of truth for the live catalog. Every entry
+below has a captured or explicitly marked simulated profile, golden tests, and
+no guessed configuration for unknown models. The evidence column distinguishes
+physical-hardware lifecycle verification from capture-only or simulation
+evidence.
+
+| Model family | Lookup keys in `DeviceModelProfile` | Emitter | Verification status |
+| --- | --- | --- | --- |
+| USW-Aggregation | `USW-Aggregation` | `SwitchFastapply` | Captured profile, golden and multi-VLAN tests |
+| USW Pro Max 24 | `USW-Pro-Max-24`, `USPM24` | `SwitchFastapply` | Original profile plus current board-code profile and goldens; current board profile not yet apply-tested on hardware |
+| USW Pro Max 16 | `USW-Pro-Max-16`, `USPM16` | `SwitchFastapply` | Forward adoption, configuration acknowledgement, and key-preserving return to UniFi verified on hardware |
+| USW Pro Max 48 | `USW-Pro-Max-48`, `USPM48` | `SwitchLegacy` | Captured profile and goldens; live apply pending |
+| USW Pro Aggregation | `USW-Pro-Aggregation`, `USAGGPRO` | `SwitchLegacy` | Captured profile and goldens; live apply and rollback on this model still pending |
+| USW Enterprise 24 PoE | `USW-Enterprise-24-PoE`, `US624P` | `SwitchLegacy` | Captured profile and goldens; live apply and rollback on this model still pending |
+| Switch flex board profile | `USWED36` | `SwitchFastapply` with per-port VLAN in system_cfg | Captured profile and goldens; live apply pending |
+| ECS aggregation | `ECSAGG`, `USWF066` | `SwitchLegacy` | Captured profile and goldens; live apply pending |
+| Enterprise XG board profile | `USXG24` | `SwitchLegacy` | Captured profile and mirror/port goldens; live apply pending |
+| U7 Pro XG / U7 Pro XG-B | `U7-Pro-XG`, `U7-Pro-XG-B` | `AccessPoint` | Captured AP profiles and goldens |
+| U7 Pro | `U7PRO`, `U7-Pro` | `AccessPoint` | Typed per-device profile (requires encrypted `apMigrationProfile` on migration import); forward apply, config ack, key preservation, and independent rollback recovery verified on hardware; full automated runner rerun pending |
+| USW Flex 2.5G 8 PoE | `USM25G8P` | `SwitchFastapply` | Separate PoE profile with golden tests |
+| USW Flex 2.5G 8 | `USM25G8` | `SwitchFastapply` | Separate non-PoE profile; never receives `switch.port.N.poe` lines |
+| U5G Max Outdoor | `U5G-Max-Outdoor`, `U5GMAXO` | `MobileBroadband` | Simulation-only uplink profile; per-box v2 lease and rollback event handling tested in integration tests; live passthrough not yet validated |
+
+Port intent beyond basic VLAN membership is preserved and rendered where the
+model profile supports it: tagged and excluded VLAN lists, PoE mode, port
+enable and speed/duplex/autonegotiation, port isolation, keepalive, STP port
+mode, LLDP-MED, port security, operating mode, mirror destination port, and
+per-device etherlight network colors. See
+[UniFi neighbor migration](neighbor-migration.md) for key-preserving forward
+and return migration behavior.
 
 ## What to collect
 
@@ -108,14 +144,21 @@ Edit `src/OpenInform.Core/Config/DeviceModelProfile.cs`:
 
 1. Key the entry by the captured `model_display`, with a `model` alias only
    when justified by the samples.
-2. Choose `SwitchFastapply`, `SwitchLegacy`, or `AccessPoint` from observed
-   behavior. `SwitchLegacy` currently documents an uncaptured family and is
-   not evidence of support.
+2. Choose `SwitchFastapply`, `SwitchLegacy`, `AccessPoint`, or
+   `MobileBroadband` from observed behavior. `SwitchLegacy` emits per-port VLAN
+   membership in system_cfg and requires an exact captured baseline; the
+   `fastapply-bg` capability alone does not select an emitter. `MobileBroadband`
+   remains simulation-only until its official provisioning exchange is captured
+   and the hardware checklist passes.
 3. Transcribe the complete ordered port layout and per-port PoE flags.
 4. For an AP, capture each radio's index, PHY and device names, antenna gain,
    IEEE mode, band, and radio-specific lines.
 5. Set `Etherlight`, `Rps`, `Lcm`, `SwitchAclComment`, `Esp32Classic`,
-   `SshIfname`, and `UplinkIfname` only from captured evidence.
+   `SwitchQos`, `SwitchDot1x`, `FastapplyPortVlanInSystemCfg`, `Hostname`,
+   `LcmOrientation`, `SshdComment`, `SshIfname`, and `UplinkIfname` only from
+   captured evidence. When two devices of one model have different etherlight
+   colors, retain the common model profile and save the colors as per-device
+   intent instead of choosing one device's values as the model default.
 6. Update `SystemCfgBuilder` only when the new line set requires it. Preserve
    ordering and mark captured-not-derived behavior instead of guessing.
 

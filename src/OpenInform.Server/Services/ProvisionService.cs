@@ -6,6 +6,7 @@ using OpenInform.Core.Config;
 using OpenInform.Data;
 using OpenInform.Data.Entities;
 using OpenInform.Server.Configuration;
+using OpenInform.Server.Security;
 using OpenInform.Server.Services.SshHardening;
 
 namespace OpenInform.Server.Services;
@@ -23,6 +24,7 @@ public sealed class ProvisionService(
     IOptions<OpenInformOptions> options,
     ControllerIdentityService identity,
     ISshProvisioningPolicy sshPolicy,
+    ISecretProtector secretProtector,
     ILogger<ProvisionService> logger)
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
@@ -88,12 +90,18 @@ public sealed class ProvisionService(
             return null;
         }
 
+        var uplink = await db.DeviceUplinks
+            .SingleOrDefaultAsync(u => u.DeviceId == device.Id, ct);
+
         var users = await db.AdminUsers.AsNoTracking()
             .Where(u => u.PasswordHashCrypt != null)
             .OrderBy(u => u.Id)
             .Select(u => new ProvisionUser(u.Username, u.PasswordHashCrypt!))
             .ToListAsync(ct);
 
+        var profiles = await db.PortProfiles.AsNoTracking()
+            .Where(p => p.SiteId == device.SiteId)
+            .ToListAsync(ct);
         var ctx = new ProvisionContext
         {
             // The unifi.* header mirrors the capture shapes (doc 11):
@@ -113,9 +121,31 @@ public sealed class ProvisionService(
             Users = users,
             Networks = site.Networks,
             WifiNetworks = site.WifiNetworks,
-            PortOverrides = ParsePortOverrides(device.PortOverridesJson),
-            SyslogIp = ControllerHost(),
+            PortProfiles = profiles.ToDictionary(
+                p => p.Name,
+                PortIntentMapper.ToIntent,
+                StringComparer.OrdinalIgnoreCase),
+            PortOverrides = PortIntentMapper.ParseOverrides(device.PortOverridesJson),
+            EtherlightNetworkColors = DeviceIntentMapper.ParseEtherlightColors(device.EtherlightNetworkColorsJson),
+            ApMigrationProfile = device.ProtectedApMigrationProfile is null
+                ? null
+                : JsonSerializer.Deserialize<ApMigrationProfile>(
+                    secretProtector.Unprotect(device.ProtectedApMigrationProfile), JsonOptions),
+            SyslogIp = ControllerHost(uplink?.InformUrl ?? options.Value.InformUrl),
             SyslogEncryptionKey = device.AuthkeyHex, // scrubbed in fixtures; placeholder
+            MobileBroadband = uplink is null ? null : new MobileBroadbandIntent
+            {
+                Mode = uplink.DesiredMode,
+                FailoverTunnelAddress = uplink.FailoverTunnelAddress,
+                FailoverTunnelNetmask = uplink.FailoverTunnelNetmask,
+                Apn = uplink.Apn,
+                Iccid = uplink.Iccid,
+                AuthType = uplink.AuthType,
+                PdpType = uplink.PdpType,
+                Username = uplink.Username,
+                Password = uplink.Password,
+                Roaming = uplink.Roaming,
+            },
         };
 
         var result = SystemCfgBuilder.Build(device, ctx);
@@ -154,7 +184,7 @@ public sealed class ProvisionService(
     /// keep the reported value forever one behind and the push loop would
     /// never converge (observed on hardware 2026-09-21).
     /// </summary>
-    public InformDecision.SetParam? BuildPushDecision(Device device)
+    public InformDecision.SetParam? BuildPushDecision(Device device, string? informUrl = null)
     {
         if (!device.ProvisionPending || device.ProvisionAckPending || device.LastPushedSystemCfg is null)
             return null;
@@ -178,6 +208,7 @@ public sealed class ProvisionService(
             LedEnabled = true,
             StunUrl = options.Value.StunUrl,
             MgmtUrl = options.Value.MgmtUrl,
+            InformUrl = informUrl ?? options.Value.InformUrl,
         }.Build();
 
         return new InformDecision.SetParam(
@@ -192,32 +223,25 @@ public sealed class ProvisionService(
     /// Records the cfgversion the device just reported. When it matches the
     /// version of the push we are waiting on, both sides are in sync again.
     /// </summary>
-    public void Acknowledge(Device device, string? reportedCfgVersion)
+    public bool Acknowledge(Device device, string? reportedCfgVersion)
     {
-        if (device.ProvisionAckPending
-            && reportedCfgVersion is not null
-            && device.CfgVersion == reportedCfgVersion)
+        if (!device.ProvisionAckPending
+            || reportedCfgVersion is null
+            || device.CfgVersion != reportedCfgVersion)
         {
-            device.ProvisionAckPending = false;
-            device.ProvisionPending = false;
+            return false;
         }
+
+        device.ProvisionAckPending = false;
+        device.ProvisionPending = false;
+        return true;
     }
 
-    private string ControllerHost()
+    private static string ControllerHost(string? informUrl)
     {
-        var informUrl = options.Value.InformUrl;
         return Uri.TryCreate(informUrl, UriKind.Absolute, out var uri) ? uri.Host : informUrl ?? "";
     }
 
-    private static IReadOnlyList<DevicePortOverride> ParsePortOverrides(string? json)
-    {
-        if (string.IsNullOrWhiteSpace(json))
-            return [];
-        var rows = JsonSerializer.Deserialize<List<PortOverrideRow>>(json, JsonOptions) ?? [];
-        return rows.ConvertAll(r => new DevicePortOverride(r.PortIdx, r.NativeVlanId, r.Profile));
-    }
-
-    private sealed record PortOverrideRow(int PortIdx, int? NativeVlanId, string? Profile);
 
     /// <summary>The payload owed to a device, stored as JSON on the row.</summary>
     public sealed record ProvisionPush(string SystemCfg, string? SwitchportCfg);

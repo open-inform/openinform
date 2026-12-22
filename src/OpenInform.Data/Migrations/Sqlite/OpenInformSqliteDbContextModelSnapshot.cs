@@ -116,6 +116,9 @@ namespace OpenInform.Data.Migrations.Sqlite
                         .HasMaxLength(16)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("EtherlightNetworkColorsJson")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("FirmwareVersion")
                         .HasMaxLength(64)
                         .HasColumnType("TEXT");
@@ -153,6 +156,9 @@ namespace OpenInform.Data.Migrations.Sqlite
                     b.Property<string>("PortOverridesJson")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("ProtectedApMigrationProfile")
+                        .HasColumnType("TEXT");
+
                     b.Property<bool>("ProvisionAckPending")
                         .HasColumnType("INTEGER");
 
@@ -169,6 +175,9 @@ namespace OpenInform.Data.Migrations.Sqlite
 
                     b.Property<DateTime?>("ReleasePendingAt")
                         .HasColumnType("TEXT");
+
+                    b.Property<bool>("ReleasePreserveAuthkey")
+                        .HasColumnType("INTEGER");
 
                     b.Property<int>("SiteId")
                         .HasColumnType("INTEGER");
@@ -240,6 +249,148 @@ namespace OpenInform.Data.Migrations.Sqlite
                         .IsUnique();
 
                     b.ToTable("DeviceSshCredentials");
+                });
+
+            modelBuilder.Entity("OpenInform.Data.Entities.DeviceUplink", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("AcknowledgedMode")
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Apn")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("AuthType")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("BoxId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("DesiredMode")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("DeviceId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("FailoverTunnelAddress")
+                        .IsRequired()
+                        .HasMaxLength(45)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("FailoverTunnelNetmask")
+                        .IsRequired()
+                        .HasMaxLength(45)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Iccid")
+                        .HasMaxLength(22)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("InformUrl")
+                        .HasMaxLength(512)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("InterfaceName")
+                        .IsRequired()
+                        .HasMaxLength(15)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("LastEventBodySha256")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("LastGeneration")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("LeaseAddress")
+                        .HasMaxLength(45)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("LeaseEvent")
+                        .HasMaxLength(16)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("LeaseGateway")
+                        .HasMaxLength(45)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("LeasePrefixLength")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Password")
+                        .HasMaxLength(256)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PdpType")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PendingInformUrl")
+                        .HasMaxLength(512)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("RecoveryInformUrl")
+                        .HasMaxLength(512)
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("Roaming")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("RollbackAcknowledgedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("RollbackAwaitingPriorAck")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long?>("RollbackGeneration")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("RollbackLastError")
+                        .HasMaxLength(1024)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("RollbackReason")
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("RollbackRequestedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("RollbackRequired")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("RollbackState")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Username")
+                        .HasMaxLength(256)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DeviceId")
+                        .IsUnique();
+
+                    b.HasIndex("BoxId", "InterfaceName")
+                        .IsUnique();
+
+                    b.ToTable("DeviceUplinks");
                 });
 
             modelBuilder.Entity("OpenInform.Data.Entities.FirmwareUpgrade", b =>
@@ -327,6 +478,34 @@ namespace OpenInform.Data.Migrations.Sqlite
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
+                    b.Property<bool?>("Autoneg")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool?>("Duplex")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool?>("Enabled")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("ExcludedVlanIds")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool?>("Isolation")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool?>("Keepalive")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool?>("LldpMedEnabled")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool?>("LldpMedTopologyNotify")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("MirrorPort")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(128)
@@ -335,11 +514,26 @@ namespace OpenInform.Data.Migrations.Sqlite
                     b.Property<int>("NativeVlanId")
                         .HasColumnType("INTEGER");
 
+                    b.Property<bool?>("OmitVlanMembership")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("OpMode")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("PoeMode")
                         .HasMaxLength(16)
                         .HasColumnType("TEXT");
 
+                    b.Property<bool?>("PortSecurity")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int>("SiteId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("SpeedMbps")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool?>("StpPortMode")
                         .HasColumnType("INTEGER");
 
                     b.Property<string>("TaggedVlanIds")
@@ -516,6 +710,109 @@ namespace OpenInform.Data.Migrations.Sqlite
                     b.ToTable("SshSessionAudits");
                 });
 
+            modelBuilder.Entity("OpenInform.Data.Entities.UplinkBox", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("DisabledAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("EventUrl")
+                        .IsRequired()
+                        .HasMaxLength(2048)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("UplinkBoxes");
+                });
+
+            modelBuilder.Entity("OpenInform.Data.Entities.UplinkBoxKey", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("BoxId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("KeyId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("LastUsedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ProtectedSecret")
+                        .IsRequired()
+                        .HasMaxLength(2048)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("RevokedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BoxId", "KeyId")
+                        .IsUnique();
+
+                    b.ToTable("UplinkBoxKeys");
+                });
+
+            modelBuilder.Entity("OpenInform.Data.Entities.UplinkEventDelivery", b =>
+                {
+                    b.Property<Guid>("BoxId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("DeliveryId")
+                        .HasMaxLength(128)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("BodySha256")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("Generation")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("InterfaceName")
+                        .IsRequired()
+                        .HasMaxLength(15)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("KeyId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("ReceivedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("BoxId", "DeliveryId");
+
+                    b.ToTable("UplinkEventDeliveries");
+                });
+
             modelBuilder.Entity("OpenInform.Data.Entities.WifiNetwork", b =>
                 {
                     b.Property<int>("Id")
@@ -572,6 +869,25 @@ namespace OpenInform.Data.Migrations.Sqlite
                         .HasForeignKey("OpenInform.Data.Entities.DeviceSshCredential", "DeviceId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("Device");
+                });
+
+            modelBuilder.Entity("OpenInform.Data.Entities.DeviceUplink", b =>
+                {
+                    b.HasOne("OpenInform.Data.Entities.UplinkBox", "Box")
+                        .WithMany()
+                        .HasForeignKey("BoxId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("OpenInform.Data.Entities.Device", "Device")
+                        .WithOne()
+                        .HasForeignKey("OpenInform.Data.Entities.DeviceUplink", "DeviceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Box");
 
                     b.Navigation("Device");
                 });
@@ -645,6 +961,28 @@ namespace OpenInform.Data.Migrations.Sqlite
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("OpenInform.Data.Entities.UplinkBoxKey", b =>
+                {
+                    b.HasOne("OpenInform.Data.Entities.UplinkBox", "Box")
+                        .WithMany("Keys")
+                        .HasForeignKey("BoxId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Box");
+                });
+
+            modelBuilder.Entity("OpenInform.Data.Entities.UplinkEventDelivery", b =>
+                {
+                    b.HasOne("OpenInform.Data.Entities.UplinkBox", "Box")
+                        .WithMany()
+                        .HasForeignKey("BoxId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Box");
+                });
+
             modelBuilder.Entity("OpenInform.Data.Entities.WifiNetwork", b =>
                 {
                     b.HasOne("OpenInform.Data.Entities.Site", "Site")
@@ -665,6 +1003,11 @@ namespace OpenInform.Data.Migrations.Sqlite
                     b.Navigation("PortProfiles");
 
                     b.Navigation("WifiNetworks");
+                });
+
+            modelBuilder.Entity("OpenInform.Data.Entities.UplinkBox", b =>
+                {
+                    b.Navigation("Keys");
                 });
 #pragma warning restore 612, 618
         }

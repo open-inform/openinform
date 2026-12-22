@@ -37,6 +37,18 @@ public static class SystemCfgBuilder
         var profile = DeviceModelProfile.ForModel(device.ModelDisplay) ?? DeviceModelProfile.ForModel(device.Model);
         if (profile is null)
             return null;
+        if (string.Equals(profile.Model, "U7PRO", StringComparison.Ordinal)
+            && ctx.ApMigrationProfile is null)
+            return null;
+        if (ctx.ApMigrationProfile is not null)
+        {
+            if (profile.Kind != DeviceModelKind.AccessPoint
+                || !string.Equals(profile.Model, ctx.ApMigrationProfile.Model, StringComparison.OrdinalIgnoreCase))
+                throw new ArgumentException("AP migration profile does not match the device model.");
+            return new ProvisionResult(ctx.ApMigrationProfile.Render(ctx), null);
+        }
+        if (profile.Kind == DeviceModelKind.MobileBroadband)
+            return BuildMobileBroadband(ctx);
 
         var lines = new List<string>(512);
         EmitUnifi(lines, ctx, profile);
@@ -119,7 +131,7 @@ public static class SystemCfgBuilder
         lines.Add($"netconf.{idx}.up={(up ? "enabled" : "disabled")}");
     }
 
-    private static void EmitDhcpcRouteResolv(List<string> lines, string dhcpIfname)
+    private static void EmitDhcpcRouteResolv(List<string> lines, string dhcpIfname, string? hostname = null)
     {
         lines.Add("# dhcpc");
         lines.Add("dhcpc.status=enabled");
@@ -129,6 +141,8 @@ public static class SystemCfgBuilder
         lines.Add("route.status=enabled");
         lines.Add("# resolv");
         lines.Add("resolv.status=enabled");
+        if (!string.IsNullOrWhiteSpace(hostname))
+            lines.Add($"resolv.host.1.name={hostname}");
         lines.Add("resolv.nameserver.1.status=disabled");
         lines.Add("resolv.nameserver.2.status=disabled");
     }
@@ -159,10 +173,10 @@ public static class SystemCfgBuilder
             lines.Add("netconsole.status=enabled");
         }
 
-        // ESP32-family switches run no SSH daemon (not captured).
         if (!profile.Esp32Classic)
         {
-            lines.Add("# sshd");
+            if (profile.SshdComment)
+                lines.Add("# sshd");
             lines.Add("sshd.status=enabled");
             lines.Add("sshd.auth.passwd=enabled");
             lines.Add("sshd.1.status=enabled");
@@ -178,6 +192,118 @@ public static class SystemCfgBuilder
         }
     }
 
+    private static ProvisionResult? BuildMobileBroadband(ProvisionContext ctx)
+    {
+        var mobile = ctx.MobileBroadband;
+        if (mobile is null)
+            return null;
+        if (!MobileNetworkModes.IsValid(mobile.Mode))
+            throw new NotSupportedException($"Unsupported mobile network mode: {mobile.Mode}");
+        if (mobile.Mode == MobileNetworkModes.Failover
+            && (string.IsNullOrWhiteSpace(mobile.FailoverTunnelAddress)
+                || string.IsNullOrWhiteSpace(mobile.FailoverTunnelNetmask)))
+        {
+            throw new InvalidOperationException("Failover mode requires tunnel addressing");
+        }
+
+        var lines = new List<string>(128);
+        lines.Add("# bridge");
+        lines.Add("bridge.status=enabled");
+        lines.Add("bridge.1.devname=br0");
+        lines.Add("bridge.1.fd=1");
+        lines.Add("bridge.1.stp.status=disabled");
+        lines.Add("bridge.1.port.1.devname=eth0");
+
+        lines.Add("# dhcpc");
+        lines.Add("dhcpc.status=enabled");
+        lines.Add("dhcpc.1.status=enabled");
+        lines.Add("dhcpc.1.devname=br0");
+
+        lines.Add("# mbb");
+        lines.Add("mbb.status=enabled");
+        lines.Add("mbb.primary_slot=1");
+        lines.Add("mbb.1.status=enabled");
+        lines.Add($"mbb.1.apn={mobile.Apn}");
+        lines.Add($"mbb.1.auth_type={mobile.AuthType}");
+        if (mobile.Iccid is not null)
+            lines.Add($"mbb.1.iccid={mobile.Iccid}");
+        if (mobile.Password is not null)
+            lines.Add($"mbb.1.password={mobile.Password}");
+        lines.Add($"mbb.1.pdp_type={mobile.PdpType}");
+        lines.Add($"mbb.1.roaming={(mobile.Roaming ? "1" : "0")}");
+        if (mobile.Username is not null)
+            lines.Add($"mbb.1.username={mobile.Username}");
+        if (mobile.Mode == MobileNetworkModes.Failover)
+        {
+            lines.Add($"mbb.gre.tunnel.ip={mobile.FailoverTunnelAddress}");
+            lines.Add($"mbb.gre.tunnel.netmask={mobile.FailoverTunnelNetmask}");
+        }
+        lines.Add($"mbb.mode={mobile.Mode}");
+
+        lines.Add("# netconf");
+        lines.Add("netconf.status=enabled");
+        EmitMobileNetconf(lines, 1, "br0", promisc: false);
+        EmitMobileNetconf(lines, 2, "eth0", promisc: true);
+
+        lines.Add("# ntpclient");
+        lines.Add("ntpclient.status=enabled");
+        for (var i = 0; i < ctx.NtpServers.Count; i++)
+        {
+            lines.Add($"ntpclient.{i + 1}.status=enabled");
+            lines.Add($"ntpclient.{i + 1}.server={ctx.NtpServers[i]}");
+        }
+
+        lines.Add("# resolv");
+        lines.Add("resolv.status=enabled");
+        lines.Add("resolv.nameserver.1.status=disabled");
+        lines.Add("resolv.nameserver.2.status=disabled");
+        lines.Add("# route");
+        lines.Add("route.status=enabled");
+
+        lines.Add("# sshd");
+        lines.Add("sshd.status=enabled");
+        lines.Add("sshd.auth.passwd=enabled");
+        lines.Add("sshd.1.status=enabled");
+        lines.Add("sshd.1.ifname=br0");
+
+        if (ctx.SyslogIp is not null)
+        {
+            lines.Add("# syslog");
+            lines.Add("syslog.status=enabled");
+            lines.Add("syslog.level=7");
+            lines.Add($"syslog.remote.ip={ctx.SyslogIp}");
+            lines.Add($"syslog.remote.port={ctx.SyslogPort.ToString(CultureInfo.InvariantCulture)}");
+            lines.Add("syslog.remote.status=enabled");
+            lines.Add($"syslog.remote.encrypt={(ctx.SyslogEncryptionKey is null ? "disabled" : "enabled")}");
+            if (ctx.SyslogEncryptionKey is not null)
+                lines.Add($"syslog.remote.key={ctx.SyslogEncryptionKey}");
+            lines.Add($"netconsole.host={ctx.SyslogIp}");
+            lines.Add($"netconsole.port={ctx.SyslogPort.ToString(CultureInfo.InvariantCulture)}");
+            lines.Add("netconsole.status=enabled");
+        }
+
+        lines.Add("# system");
+        lines.Add($"system.timezone={ctx.Timezone}");
+        lines.Add($"locale.timezone={ctx.Timezone}");
+        EmitUnifi(lines, ctx, DeviceModelProfile.ForModel("U5GMAXO")!);
+        EmitUsers(lines, ctx);
+        lines.Add("# vlan");
+        lines.Add("vlan.status=disabled");
+
+        return new ProvisionResult(string.Join('\n', lines) + '\n', null);
+    }
+
+    private static void EmitMobileNetconf(List<string> lines, int index, string deviceName, bool promisc)
+    {
+        lines.Add($"netconf.{index}.status=enabled");
+        lines.Add($"netconf.{index}.devname={deviceName}");
+        lines.Add($"netconf.{index}.ip=0.0.0.0");
+        lines.Add($"netconf.{index}.autoip.status=disabled");
+        if (promisc)
+            lines.Add($"netconf.{index}.promisc=enabled");
+        lines.Add($"netconf.{index}.up=enabled");
+    }
+
     // ------------------------------------------------------------------
     // Switch skeleton (USW-Aggregation / USW-Pro-Max-24 captures)
     // ------------------------------------------------------------------
@@ -191,7 +317,10 @@ public static class SystemCfgBuilder
         lines.Add("# netconf");
         lines.Add("netconf.status=enabled");
         EmitNetconfEntry(lines, 1, profile.UplinkIfname, promisc: true, up: true);
-        EmitDhcpcRouteResolv(lines, profile.UplinkIfname);
+        EmitDhcpcRouteResolv(
+            lines,
+            profile.UplinkIfname,
+            profile.Hostname ? device.Name : null);
 
         lines.Add("# switch");
         lines.Add("switch.power_source.status=disabled");
@@ -201,10 +330,10 @@ public static class SystemCfgBuilder
         lines.Add($"switch.wevent.key={ctx.WeventKey ?? ctx.DeviceAuthKey}");
         lines.Add("switch.jumboframes=disabled");
         lines.Add("switch.mtu=9216");
-        lines.Add("switch.stp.version=rstp");
+        lines.Add($"switch.stp.version={(profile.SwitchStp ? "rstp" : "disabled")}");
         lines.Add("switch.stp.priority=32768");
-        lines.Add("switch.stp.status=enabled");
-        if (!profile.Esp32Classic)
+        lines.Add($"switch.stp.status={EnabledDisabled(profile.SwitchStp)}");
+        if (!profile.Esp32Classic && profile.SwitchDot1x)
             lines.Add("switch.dot1x.status=disabled");
 
         if (profile.Esp32Classic)
@@ -236,29 +365,88 @@ public static class SystemCfgBuilder
 
         if (profile.SwitchAclComment)
             lines.Add("# switch ACL");
+        if (profile.SwitchQos)
+        {
+            lines.Add("# QoS Profile");
+            lines.Add("switch.qos.status=true");
+            lines.Add("# QoS Policy-Map");
+        }
         lines.Add("switch.routing_enabled=false");
 
-        // Per-port lines carry no VLAN membership on the captured fastapply
-        // generations; that travels in the switchport section instead.
         foreach (var port in profile.Ports)
         {
+            var legacy = profile.Kind == DeviceModelKind.SwitchLegacy;
+            var intent = ResolvePortIntent(profile, ctx, port.Idx);
+            if (legacy)
+                ValidateMirrorIntent(profile, ctx, port.Idx, intent);
+            if (!legacy && string.Equals(device.ProvisionMode, ProvisionModes.Fastapply, StringComparison.OrdinalIgnoreCase)
+                && RequiresLegacyEmitter(intent))
+                throw new InvalidOperationException(
+                    $"Port {port.Idx} uses settings that require legacy switch output.");
             lines.Add($"switch.port.{port.Idx}.name={port.Name}");
+            if (legacy)
+                EmitPhysical();
             if (!profile.Esp32Classic)
             {
-                lines.Add($"switch.port.{port.Idx}.lldpmed.opmode=enabled");
-                lines.Add($"switch.port.{port.Idx}.lldpmed.topology_notify=disabled");
+                lines.Add($"switch.port.{port.Idx}.lldpmed.opmode={EnabledDisabled(intent.LldpMedEnabled ?? true)}");
+                lines.Add($"switch.port.{port.Idx}.lldpmed.topology_notify={EnabledDisabled(intent.LldpMedTopologyNotify ?? false)}");
             }
-            lines.Add($"switch.port.{port.Idx}.stp.port_mode=enabled");
-            lines.Add($"switch.port.{port.Idx}.keepalive=disabled");
-            lines.Add($"switch.port.{port.Idx}.opmode=switch");
+            lines.Add($"switch.port.{port.Idx}.stp.port_mode={EnabledDisabled(intent.StpPortMode ?? true)}");
+            lines.Add($"switch.port.{port.Idx}.keepalive={EnabledDisabled(intent.Keepalive ?? false)}");
+            var opMode = intent.Enabled == false ? "disabled" : intent.OpMode ?? "switch";
+            lines.Add($"switch.port.{port.Idx}.opmode={opMode}");
+            if (profile.FastapplyPortVlanInSystemCfg)
+            {
+                lines.Add($"switch.port.{port.Idx}.vlan.tagged={string.Join(",", intent.TaggedVlanIds ?? [])}");
+                lines.Add($"switch.port.{port.Idx}.vlan.untagged={intent.NativeVlanId ?? 1}");
+                lines.Add($"switch.port.{port.Idx}.vlan.exclude={string.Join(",", intent.ExcludedVlanIds ?? [])}");
+                lines.Add($"switch.port.{port.Idx}.vlan.voice=1");
+            }
+            if (legacy && opMode == "mirror" && intent.MirrorPort is { } mirrorPort)
+                lines.Add($"switch.port.{port.Idx}.mirror_port={mirrorPort}");
+            if (legacy)
+            {
+                if (port.Poe || intent.PoeMode is not null)
+                    lines.Add($"switch.port.{port.Idx}.poe={intent.PoeMode ?? "auto"}");
+                var native = intent.NativeVlanId ?? 1;
+                if (native != 1 && intent.OmitVlanMembership != true && opMode != "mirror")
+                    lines.Add($"switch.port.{port.Idx}.pvid={native.ToString(CultureInfo.InvariantCulture)}");
+            }
+            if (legacy && intent.Isolation == true)
+                lines.Add($"switch.port.{port.Idx}.isolation=enabled");
             if (!profile.Esp32Classic)
-                lines.Add($"switch.port.{port.Idx}.port-security=disabled");
-            if (port.Poe)
-                lines.Add($"switch.port.{port.Idx}.poe=auto");
+                lines.Add($"switch.port.{port.Idx}.port-security={EnabledDisabled(intent.PortSecurity ?? false)}");
+            if (!legacy)
+            {
+                EmitPhysical();
+                if (port.Poe || intent.PoeMode is not null)
+                    lines.Add($"switch.port.{port.Idx}.poe={intent.PoeMode ?? "auto"}");
+            }
+            if (!legacy && intent.Isolation == true)
+                lines.Add($"switch.port.{port.Idx}.isolation=enabled");
+            if ((legacy || intent.OmitVlanMembership == false) && opMode != "mirror")
+                EmitLegacyVlanMembership(lines, port.Idx, intent, ctx);
+
+            void EmitPhysical()
+            {
+                if (intent.SpeedMbps is { } speed)
+                {
+                    lines.Add($"switch.port.{port.Idx}.autoneg={EnabledDisabled(intent.Autoneg ?? false)}");
+                    lines.Add($"switch.port.{port.Idx}.duplex={EnabledDisabled(intent.Duplex ?? true)}");
+                    lines.Add($"switch.port.{port.Idx}.speed={speed.ToString(CultureInfo.InvariantCulture)}");
+                }
+                else
+                {
+                    if (intent.Autoneg is { } autoneg)
+                        lines.Add($"switch.port.{port.Idx}.autoneg={EnabledDisabled(autoneg)}");
+                    if (intent.Duplex is { } duplex)
+                        lines.Add($"switch.port.{port.Idx}.duplex={EnabledDisabled(duplex)}");
+                }
+            }
         }
 
         if (profile.Etherlight)
-            EmitEtherlight(lines);
+            EmitEtherlight(lines, profile, ctx.EtherlightNetworkColors);
         if (profile.Rps)
         {
             lines.Add("# rps");
@@ -280,28 +468,67 @@ public static class SystemCfgBuilder
             lines.Add("lcm.touch_event=true");
             lines.Add("lcm.night_mode_begins=22:00");
             lines.Add("lcm.night_mode_ends=08:00");
+            if (profile.LcmOrientation is not null)
+                lines.Add($"lcm.orientation={profile.LcmOrientation}");
         }
 
         lines.Add("# misc");
 
-        return BuildSwitchportCfg(device, ctx);
+        return profile.Kind == DeviceModelKind.SwitchLegacy ? null : BuildSwitchportCfg(device, ctx);
     }
 
-    /// <summary>
-    /// Captured USW-Pro-Max-24 etherlight defaults (behavior/mode/color
-    /// tables), emitted verbatim.
-    /// </summary>
-    private static void EmitEtherlight(List<string> lines)
+    private static void EmitLegacyVlanMembership(
+        List<string> lines, int portIdx, PortIntent intent, ProvisionContext ctx)
     {
+        if (intent.OmitVlanMembership == true)
+            return;
+
+        var native = intent.NativeVlanId ?? 1;
+        var tagged = (intent.TaggedVlanIds ?? []).ToHashSet();
+        var vlans = new[] { 1 }.Concat(ctx.Networks.Select(n => n.VlanId)).Distinct().Order().ToList();
+        var excluded = intent.ExcludedVlanIds?.ToHashSet()
+            ?? vlans.Where(id => id != native && !tagged.Contains(id)).ToHashSet();
+        foreach (var vlan in vlans)
+        {
+            var mode = vlan == native ? "untagged"
+                : tagged.Contains(vlan) ? "tagged"
+                : excluded.Contains(vlan) ? "exclude"
+                : null;
+            if (mode is not null)
+                lines.Add($"switch.vlan.{vlan}.port.{portIdx}.mode={mode}");
+        }
+    }
+
+    private static void EmitEtherlight(
+        List<string> lines, DeviceModelProfile profile, IReadOnlyList<DeviceEtherlightColor>? deviceColors)
+    {
+        if (EtherlightIntent.Validate(deviceColors) is { } error)
+            throw new InvalidOperationException(error);
         lines.Add("# etherlight configuration");
         lines.Add("switch.etherlight.behavior=breath");
         lines.Add("switch.etherlight.brightness=100");
         lines.Add("switch.etherlight.mode=speed");
         lines.Add("switch.etherlight.mode.2.name=network");
-        lines.Add("switch.etherlight.mode.2.color.1.id=1");
-        lines.Add("switch.etherlight.mode.2.color.1.code=0544ff");
-        lines.Add("switch.etherlight.mode.2.color.2.id=0");
-        lines.Add("switch.etherlight.mode.2.color.2.code=ffffff");
+        IEnumerable<(int Slot, int Id, string Code)> colors;
+        if (deviceColors is not null)
+        {
+            colors = deviceColors.OrderBy(color => color.Slot)
+                .Select(color => (color.Slot, color.Id, color.Code.ToLowerInvariant()));
+        }
+        else if (profile.EtherlightNetworkColors is not null)
+        {
+            colors = profile.EtherlightNetworkColors
+                .Select((color, index) => (index + 1, color.Id, color.Code));
+        }
+        else
+        {
+            colors = [(1, 1, "0544ff"), (2, 0, "ffffff")];
+        }
+        foreach (var color in colors)
+        {
+            lines.Add($"switch.etherlight.mode.2.color.{color.Slot}.id={color.Id}");
+            lines.Add($"switch.etherlight.mode.2.color.{color.Slot}.code={color.Code}");
+        }
         lines.Add("switch.etherlight.mode.1.name=speed");
         lines.Add("switch.etherlight.mode.1.color.1.type=100GbE");
         lines.Add("switch.etherlight.mode.1.color.1.code=32ffd9");
@@ -341,6 +568,9 @@ public static class SystemCfgBuilder
         sb.Append("switchport.status=enabled\n");
         foreach (var port in ctx.PortOverrides.OrderBy(p => p.PortIdx))
         {
+            if (RequiresLegacyEmitter(port))
+                throw new InvalidOperationException(
+                    $"Port {port.PortIdx} uses settings that require a legacy emitter or a named profile.");
             if (port.NativeVlanId is { } vlan)
                 sb.Append(CultureInfo.InvariantCulture, $"switchport.port.{port.PortIdx}.native={vlan}\n");
             if (port.Profile is { } profileName)
@@ -348,6 +578,68 @@ public static class SystemCfgBuilder
         }
         return sb.ToString();
     }
+
+    private static string EnabledDisabled(bool value) => value ? "enabled" : "disabled";
+
+    private static PortIntent ResolvePortIntent(
+        DeviceModelProfile profile, ProvisionContext ctx, int portIdx)
+    {
+        var assignments = ctx.PortOverrides.Where(p => p.PortIdx == portIdx).Take(2).ToList();
+        if (assignments.Count > 1)
+            throw new InvalidOperationException($"Duplicate port override for port {portIdx}.");
+        var perPort = assignments.SingleOrDefault();
+        PortIntent? namedProfile = null;
+        // Pre-profile fastapply rows carry native VLAN intent directly; legacy output requires the named profile.
+        if (profile.Kind == DeviceModelKind.SwitchLegacy && perPort?.Profile is { } profileName
+            && !ctx.PortProfiles.TryGetValue(profileName, out namedProfile))
+            throw new InvalidOperationException($"Unknown port profile '{profileName}' for port {portIdx}.");
+        if (perPort?.Profile is not null)
+            ctx.PortProfiles.TryGetValue(perPort.Profile, out namedProfile);
+        return PortIntent.Resolve(namedProfile, perPort);
+    }
+
+    private static void ValidateMirrorIntent(
+        DeviceModelProfile profile, ProvisionContext ctx, int portIdx, PortIntent intent)
+    {
+        var opMode = intent.OpMode ?? "switch";
+        if (opMode is not ("switch" or "mirror"))
+            throw new InvalidOperationException($"Port {portIdx} has unsupported operation mode '{opMode}'.");
+        if (opMode != "mirror")
+        {
+            if (intent.MirrorPort is not null)
+                throw new InvalidOperationException($"Port {portIdx} has a mirror target but is not a mirror source.");
+            return;
+        }
+        if (intent.Enabled == false)
+            throw new InvalidOperationException($"Mirror source port {portIdx} cannot be disabled.");
+        if ((intent.NativeVlanId ?? 1) != 1 || intent.TaggedVlanIds is { Count: > 0 }
+            || intent.ExcludedVlanIds is { Count: > 0 })
+            throw new InvalidOperationException($"Mirror source port {portIdx} cannot carry VLAN membership.");
+        if (intent.MirrorPort is not { } target || target == portIdx
+            || profile.Ports.All(port => port.Idx != target))
+            throw new InvalidOperationException($"Mirror source port {portIdx} requires a distinct valid destination port.");
+        var targetIntent = ResolvePortIntent(profile, ctx, target);
+        if (targetIntent.OpMode == "mirror" || targetIntent.Enabled == false)
+            throw new InvalidOperationException($"Mirror destination port {target} must be an enabled switch port.");
+    }
+
+    private static bool RequiresLegacyEmitter(PortIntent port) =>
+        port.TaggedVlanIds is { Count: > 0 }
+        || port.ExcludedVlanIds is { Count: > 0 }
+        || port.OmitVlanMembership == true
+        || port.PoeMode is not null
+        || port.Enabled is not null
+        || port.Autoneg is not null
+        || port.SpeedMbps is not null
+        || port.Duplex is not null
+        || port.Isolation is not null
+        || port.Keepalive is not null
+        || port.StpPortMode is not null
+        || port.LldpMedEnabled is not null
+        || port.LldpMedTopologyNotify is not null
+        || port.PortSecurity is not null
+        || (port.OpMode is not null && port.OpMode != "switch")
+        || port.MirrorPort is not null;
 
     // ------------------------------------------------------------------
     // Access point skeleton (U7-Pro-XG capture)

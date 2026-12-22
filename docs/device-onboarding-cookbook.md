@@ -291,11 +291,11 @@ The results were:
 |------------|--------|----------|
 | Pre-adoption inform decoding | Passed | Existing-key decode of the device's protocol-version 0 inform |
 | Move with the existing key | Passed | Explicit management-IPv4 repoint followed by completed adoption |
-| Configuration provisioning | Not attempted | No modem configuration profile exists, so no `system_cfg` was invented |
+| Configuration provisioning | Not attempted on hardware | A simulation-only profile was added later; no official transition capture or hardware validation exists |
 | Cached firmware delivery | Passed | Device accepted the locally staged image over management IPv4 |
 | Firmware write and reboot | Passed | Device reached `Writing`, rebooted, and informed again |
 | Final firmware | Passed | Device reported `8.0.4.19980`; upgrade state became `Done` |
-| Modem configuration and router management | Not established | No profile or router-control behavior was implemented or tested |
+| Modem configuration and router management | Simulation only | Controller-side mode and lease-event tests pass; no real mode transition or router event was exercised |
 
 Before this test, UniFi Network 10.6.106 repeatedly failed to upgrade this
 modem and reported `FirmwareDownloadFailed` with `curl_rc=7` and

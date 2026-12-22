@@ -27,10 +27,13 @@ do
 
 	echo ">>> publish: $rid (self-contained, Release)"
 	rm -rf "$DIST/$rid"
-	dotnet publish src/OpenInform.Server -c Release -r "$rid" --self-contained \
+	# Runtime lockfiles stay under obj/ so publishing leaves tracked locks unchanged.
+	dotnet restore OpenInform.sln -r "$rid" \
+		'-p:NuGetLockFilePath=$(MSBuildProjectDirectory)/obj/packages.lock.json'
+	dotnet publish src/OpenInform.Server -c Release -r "$rid" --self-contained --no-restore \
 		-p:PublishSingleFile=false \
 		-o "$DIST/$rid"
-	dotnet publish tools/OpenInform.SshBroker.Host -c Release -r "$rid" --self-contained \
+	dotnet publish tools/OpenInform.SshBroker.Host -c Release -r "$rid" --self-contained --no-restore \
 		-p:PublishSingleFile=false \
 		-o "$DIST/$rid"
 

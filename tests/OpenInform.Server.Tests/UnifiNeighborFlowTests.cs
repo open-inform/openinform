@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using OpenInform.Core.Inform;
 using OpenInform.Data;
+using OpenInform.Server.Security;
 using OpenInform.Unifi;
 
 namespace OpenInform.Server.Tests;
@@ -43,6 +44,124 @@ public class UnifiNeighborFlowTests(UnifiNeighborServerFactory factory) : IClass
         Assert.Contains("switch-11", body);
         Assert.DoesNotContain(MoveInAuthkey, body);
         Assert.DoesNotContain("authkey", body, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task Import_SeedsPreservedKey_ArrivalCompletesAdoption()
+    {
+        using var client = factory.CreateClient();
+        const string macHex = "1c6a1b100040";
+        const string macColon = "1c:6a:1b:10:00:40";
+        const string authkey = "00112233445566778899aabbccddee01";
+
+        var import = await client.PostAsJsonAsync($"/api/unifi-neighbor/devices/{macColon}/import", new
+        {
+            authkeyHex = authkey,
+            cfgVersion = "aaaaaaaabbbbbbbb",
+            name = "canary",
+            model = "USM25G8",
+            modelDisplay = "USW-Flex-2.5G-8",
+            ip = "198.51.100.33",
+            firmwareVersion = "2.1.8.971",
+        });
+        Assert.Equal(HttpStatusCode.Accepted, import.StatusCode);
+
+        var response = await client.PostAsync("/inform",
+            InformFixtures.InformContent(InformFixtures.BuildInform(macHex, InformJson("aaaaaaaabbbbbbbb"), authKey: authkey)));
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var push = await InformFixtures.DecryptResponseAsync(response, authkey);
+        Assert.Equal("setparam", push.RootElement.GetProperty("_type").GetString());
+        var pushCfg = push.RootElement.GetProperty("cfgversion").GetString()!;
+
+        var ack = await client.PostAsync("/inform",
+            InformFixtures.InformContent(InformFixtures.BuildInform(macHex, InformJson(pushCfg), authKey: authkey)));
+        Assert.Equal(HttpStatusCode.OK, ack.StatusCode);
+        var device = await client.GetFromJsonAsync<JsonElement>($"/api/devices/{macColon}");
+        Assert.Equal("Adopted", device.GetProperty("state").GetString());
+    }
+
+    [Fact]
+    public async Task Import_U7Pro_EncryptsProfileAndProvisionsCapturedIntent()
+    {
+        using var client = factory.CreateClient();
+        const string macHex = "245a4c100090";
+        const string macColon = "24:5a:4c:10:00:90";
+        const string authkey = "00112233445566778899aabbccddee90";
+        const string passphrase = "ap-passphrase-not-for-api";
+        var profile = new
+        {
+            schemaVersion = 1,
+            model = "U7PRO",
+            settings = new[]
+            {
+                new { key = "unifi.key", value = "captured-key-to-replace" },
+                new { key = "radio.1.phyname", value = "wifi0" },
+                new { key = "aaa.1.id", value = "captured-site" },
+                new { key = "aaa.1.wpa.psk", value = passphrase },
+                new { key = "mesh.psk", value = "mesh-passphrase-not-for-api" },
+            },
+        };
+
+        var import = await client.PostAsJsonAsync($"/api/unifi-neighbor/devices/{macColon}/import", new
+        {
+            authkeyHex = authkey,
+            cfgVersion = "aaaaaaaabbbbbbbb",
+            name = "u7-pro",
+            model = "U7PRO",
+            modelDisplay = "U7-Pro",
+            ip = "198.51.100.90",
+            firmwareVersion = "1.0.20.14330",
+            apMigrationProfile = profile,
+        });
+        Assert.Equal(HttpStatusCode.Accepted, import.StatusCode);
+        Assert.DoesNotContain(passphrase, await import.Content.ReadAsStringAsync());
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<OpenInformDbContext>();
+            var stored = (await db.Devices.SingleAsync(d => d.MAC == macHex)).ProtectedApMigrationProfile;
+            Assert.NotNull(stored);
+            Assert.DoesNotContain(passphrase, stored);
+            var protector = scope.ServiceProvider.GetRequiredService<ISecretProtector>();
+            Assert.Contains(passphrase, protector.Unprotect(stored));
+        }
+
+        var informJson = """{"cfgversion":"aaaaaaaabbbbbbbb","model":"U7PRO","model_display":"U7-Pro","version":"1.0.20.14330","ip":"198.51.100.90"}""";
+        var response = await client.PostAsync("/inform",
+            InformFixtures.InformContent(InformFixtures.BuildInform(macHex, informJson, authKey: authkey)));
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var push = await InformFixtures.DecryptResponseAsync(response, authkey);
+        var systemCfg = push.RootElement.GetProperty("system_cfg").GetString()!;
+        Assert.Contains($"aaa.1.wpa.psk={passphrase}", systemCfg);
+        Assert.Contains("mesh.psk=mesh-passphrase-not-for-api", systemCfg);
+        Assert.Contains($"unifi.key={authkey}", systemCfg);
+
+        var devices = await client.GetAsync("/api/devices");
+        Assert.DoesNotContain(passphrase, await devices.Content.ReadAsStringAsync());
+        var device = await client.GetAsync($"/api/devices/{macColon}");
+        Assert.DoesNotContain(passphrase, await device.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task Import_U7Pro_RequiresProfileAndValidKey()
+    {
+        using var client = factory.CreateClient();
+        var missingProfile = await client.PostAsJsonAsync(
+            "/api/unifi-neighbor/devices/24:5a:4c:10:00:91/import", new
+            {
+                authkeyHex = MoveInAuthkey,
+                model = "U7PRO",
+                modelDisplay = "U7-Pro",
+            });
+        Assert.Equal(HttpStatusCode.BadRequest, missingProfile.StatusCode);
+
+        var missingKey = await client.PostAsJsonAsync(
+            "/api/unifi-neighbor/devices/24:5a:4c:10:00:92/import", new
+            {
+                model = "USM25G8",
+                modelDisplay = "USW-Flex-2.5G-8",
+            });
+        Assert.Equal(HttpStatusCode.BadRequest, missingKey.StatusCode);
     }
 
     [Fact]
