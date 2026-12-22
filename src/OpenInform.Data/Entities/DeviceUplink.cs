@@ -5,6 +5,8 @@ public class DeviceUplink
     public int Id { get; set; }
     public int DeviceId { get; set; }
     public Device? Device { get; set; }
+    public Guid BoxId { get; set; }
+    public UplinkBox? Box { get; set; }
 
     public string InterfaceName { get; set; } = "";
     public string DesiredMode { get; set; } = "";
@@ -21,6 +23,16 @@ public class DeviceUplink
     public int? LeasePrefixLength { get; set; }
     public string? LeaseGateway { get; set; }
     public string? LeaseEvent { get; set; }
+    public string? LastEventBodySha256 { get; set; }
+
+    public bool RollbackRequired { get; set; }
+    public bool RollbackAwaitingPriorAck { get; set; }
+    public long? RollbackGeneration { get; set; }
+    public string? RollbackReason { get; set; }
+    public string RollbackState { get; set; } = "";
+    public string? RollbackLastError { get; set; }
+    public DateTime? RollbackRequestedAt { get; set; }
+    public DateTime? RollbackAcknowledgedAt { get; set; }
 
     public string Apn { get; set; } = "";
     public string? Iccid { get; set; }

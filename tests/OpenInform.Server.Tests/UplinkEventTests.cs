@@ -1,5 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -92,7 +94,7 @@ public class UplinkEventTests(OpenInformServerFactory factory) : IClassFixture<O
 
         using var client = factory.CreateUnauthenticatedClient();
         using var expired = await UplinkEventTestClient.PostAsync(
-            client, LeaseJson(iface, 1, "198.51.100.20", "198.51.100.1", "expired"), "event-12-expired");
+            client, LeaseJson(iface, 2, "198.51.100.20", "198.51.100.1", "expired"), "event-12-expired");
         Assert.Equal(HttpStatusCode.OK, expired.StatusCode);
 
         using var admin = factory.CreateClient();
@@ -118,6 +120,7 @@ public class UplinkEventTests(OpenInformServerFactory factory) : IClassFixture<O
         using var admin = factory.CreateClient();
         var response = await admin.PutAsJsonAsync($"/api/devices/{mac}/uplink", new
         {
+            boxId = UplinkTestData.BoxId,
             interfaceName = "eth160",
             apn = "fixture.apn",
             iccid = "00000000000000000000",
@@ -184,14 +187,19 @@ public class UplinkEventTests(OpenInformServerFactory factory) : IClassFixture<O
     }
 
     [Fact]
-    public async Task MissingHmacSecret_FailsClosed()
+    public async Task UnknownKeyAndSignedBoxMismatch_ReturnUnauthorized()
     {
-        using var unconfigured = new NoSecretFactory();
-        using var client = unconfigured.CreateUnauthenticatedClient();
-        var json = LeaseJson("eth1", 1, "198.51.100.20", "198.51.100.1");
-        using var response = await UplinkEventTestClient.PostAsync(client, json, "event-no-secret");
-        var error = await response.Content.ReadAsStringAsync();
-        Assert.True(response.StatusCode == HttpStatusCode.ServiceUnavailable, error);
+        var (_, iface) = await SeedAsync(17);
+        using var client = factory.CreateUnauthenticatedClient();
+        var json = LeaseJson(iface, 1, "198.51.100.20", "198.51.100.1");
+
+        using var unknown = await UplinkEventTestClient.PostAsync(
+            client, json, "event-17-unknown", keyId: "unknown-key");
+        Assert.Equal(HttpStatusCode.Unauthorized, unknown.StatusCode);
+
+        using var mismatch = await UplinkEventTestClient.PostAsync(
+            client, json, "event-17-mismatch", signatureBoxId: Guid.NewGuid());
+        Assert.Equal(HttpStatusCode.Unauthorized, mismatch.StatusCode);
     }
 
     private static string LeaseJson(
@@ -201,10 +209,11 @@ public class UplinkEventTests(OpenInformServerFactory factory) : IClassFixture<O
         string gateway,
         string @event = "acquired",
         int prefixLength = 24) =>
-        $$"""{"interface":"{{iface}}","address":"{{address}}","prefix_length":{{prefixLength}},"gateway":"{{gateway}}","event":"{{@event}}","generation":{{generation}}}""";
+        $$"""{"box_id":"{{UplinkTestData.BoxId}}","interface":"{{iface}}","address":"{{address}}","prefix_length":{{prefixLength}},"gateway":"{{gateway}}","event":"{{@event}}","generation":{{generation}}}""";
 
     private async Task<(string Mac, string Interface)> SeedAsync(int id, long generation = 0)
     {
+        factory.EnsureUplinkBox();
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<OpenInformDbContext>();
         var mac = $"245a4c{id:x6}";
@@ -223,6 +232,7 @@ public class UplinkEventTests(OpenInformServerFactory factory) : IClassFixture<O
         db.DeviceUplinks.Add(new DeviceUplink
         {
             DeviceId = id,
+            BoxId = UplinkTestData.BoxId,
             InterfaceName = iface,
             DesiredMode = MobileNetworkModes.PrimaryInternet,
             AcknowledgedMode = MobileNetworkModes.PrimaryInternet,
@@ -235,6 +245,8 @@ public class UplinkEventTests(OpenInformServerFactory factory) : IClassFixture<O
             LeasePrefixLength = generation == 0 ? null : 24,
             LeaseGateway = generation == 0 ? null : "198.51.100.1",
             LeaseEvent = generation == 0 ? null : "acquired",
+            LastEventBodySha256 = generation == 0 ? null : Convert.ToHexString(SHA256.HashData(
+                Encoding.UTF8.GetBytes(LeaseJson(iface, generation, "198.51.100.20", "198.51.100.1")))),
             Apn = "fixture.apn",
             AuthType = "PAP",
             PdpType = "IPv4v6",
@@ -243,10 +255,5 @@ public class UplinkEventTests(OpenInformServerFactory factory) : IClassFixture<O
         });
         await db.SaveChangesAsync();
         return (mac, iface);
-    }
-
-    private sealed class NoSecretFactory : OpenInformServerFactory
-    {
-        protected override string? UplinkSecret => null;
     }
 }

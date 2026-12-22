@@ -26,11 +26,11 @@ public static class UplinkEventEndpoints
         if (body is null)
             return Results.StatusCode(StatusCodes.Status413PayloadTooLarge);
 
-        var auth = authenticator.Authenticate(context, body, out var deliveryId);
-        if (auth.StatusCode != StatusCodes.Status200OK)
+        var (auth, authentication) = await authenticator.AuthenticateAsync(context, body);
+        if (auth.StatusCode != StatusCodes.Status200OK || authentication is null)
             return Error(auth);
 
-        var result = await uplinks.ProcessEventAsync(deliveryId, body, ct);
+        var result = await uplinks.ProcessEventAsync(authentication, body, ct);
         return result.Error is not null
             ? Error(result)
             : Results.Json(new { accepted = true, duplicate = result.Duplicate }, statusCode: result.StatusCode);

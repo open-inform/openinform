@@ -16,6 +16,7 @@ public static class DeviceUplinkEndpoints
         group.MapPut("/", ConfigureAsync).RequireAuthorization(ControllerIdentityPolicies.Operator);
         group.MapPost("/mode", ModeAsync).RequireAuthorization(ControllerIdentityPolicies.Operator);
         group.MapPost("/rollback", RollbackAsync).RequireAuthorization(ControllerIdentityPolicies.Operator);
+        group.MapPost("/rearm", RearmAsync).RequireAuthorization(ControllerIdentityPolicies.Operator);
     }
 
     private static async Task<IResult> GetAsync(
@@ -34,6 +35,7 @@ public static class DeviceUplinkEndpoints
 
         return Results.Ok(new
         {
+            boxId = uplink.BoxId,
             interfaceName = uplink.InterfaceName,
             desiredMode = uplink.DesiredMode,
             acknowledgedMode = uplink.AcknowledgedMode,
@@ -49,6 +51,16 @@ public static class DeviceUplinkEndpoints
                 gateway = uplink.LeaseGateway,
                 @event = uplink.LeaseEvent,
                 generation = uplink.LastGeneration,
+            },
+            rollback = new
+            {
+                required = uplink.RollbackRequired,
+                state = uplink.RollbackState,
+                generation = uplink.RollbackGeneration,
+                reason = uplink.RollbackReason,
+                requestedAt = uplink.RollbackRequestedAt,
+                acknowledgedAt = uplink.RollbackAcknowledgedAt,
+                lastError = uplink.RollbackLastError,
             },
         });
     }
@@ -107,6 +119,23 @@ public static class DeviceUplinkEndpoints
         return result.Error is not null
             ? Error(result)
             : Results.Accepted(value: new { rollbackQueued = true, provisionQueued = device.ProvisionPending });
+    }
+
+    private static async Task<IResult> RearmAsync(
+        string mac,
+        OpenInformDbContext db,
+        UplinkService uplinks,
+        CancellationToken ct)
+    {
+        if (!MacAddress.TryNormalize(mac, out var normalized))
+            return Results.BadRequest(new { error = "Invalid MAC address" });
+        var device = await db.Devices.SingleOrDefaultAsync(d => d.MAC == normalized, ct);
+        if (device is null)
+            return Results.NotFound();
+        var result = await uplinks.RearmAsync(device, ct);
+        return result.Error is not null
+            ? Error(result)
+            : Results.Ok(new { rearmed = true });
     }
 
     private static IResult Error(UplinkResult result) =>

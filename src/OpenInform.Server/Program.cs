@@ -35,7 +35,9 @@ builder.Services.AddScoped<InformService>();
 builder.Services.AddScoped<OpenInform.Server.Services.ControllerIdentityService>();
 builder.Services.AddScoped<ProvisionService>();
 builder.Services.AddScoped<UplinkService>();
+builder.Services.AddScoped<UplinkBoxService>();
 builder.Services.AddScoped<UplinkRequestAuthenticator>();
+builder.Services.AddHostedService<UplinkTimeoutMonitor>();
 builder.Services.AddScoped<FirmwareUpgradeService>();
 builder.Services.AddScoped<RuntimeSettings>();
 builder.Services.AddSingleton(sp =>
@@ -89,6 +91,7 @@ app.MapAdminEndpoints();
 app.MapPortProfileEndpoints();
 app.MapDeviceUplinkEndpoints();
 app.MapUplinkEventEndpoints();
+app.MapUplinkBoxEndpoints();
 app.MapUnifiNeighborEndpoints();
 app.MapIdentityEndpoints();
 app.MapSshCredentialEndpoints();

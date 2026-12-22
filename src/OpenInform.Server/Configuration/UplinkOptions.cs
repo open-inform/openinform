@@ -4,6 +4,6 @@ public sealed class UplinkOptions
 {
     public const string SectionName = "Uplink";
 
-    public string HmacSecret { get; set; } = "";
     public int ReplayWindowSeconds { get; set; } = 300;
+    public int RollbackTimeoutSeconds { get; set; } = 600;
 }
