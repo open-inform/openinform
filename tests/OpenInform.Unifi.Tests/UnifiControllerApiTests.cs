@@ -29,9 +29,12 @@ public class UnifiControllerApiTests
     }
 
     private static HttpResponseMessage Ok() =>
+        Ok("""{"meta":{"rc":"ok"},"data":[]}""");
+
+    private static HttpResponseMessage Ok(string json) =>
         new(HttpStatusCode.OK)
         {
-            Content = new StringContent("""{"meta":{"rc":"ok"},"data":[]}""", Encoding.UTF8, "application/json"),
+            Content = new StringContent(json, Encoding.UTF8, "application/json"),
         };
 
     [Fact]
@@ -84,5 +87,52 @@ public class UnifiControllerApiTests
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
             api.RepointDeviceAsync("default", "9c:05:d6:10:01:09", "http://198.51.100.47:8081/inform", CancellationToken.None));
         Assert.Empty(handler.Requests);
+    }
+
+    [Fact]
+    public async Task GetDevice_ReadsFreshApiStatusWithoutDeviceKey()
+    {
+        var handler = new StubHandler(request =>
+            request.Method == HttpMethod.Get
+                ? Ok("""
+                    {"meta":{"rc":"ok"},"data":[
+                      {"mac":"aa:bb:cc:dd:ee:ff","name":"ap-1","model":"U7PRO",
+                       "model_display":"U7 Pro","ip":"192.0.2.20","version":"8.0.0",
+                       "adopted":true,"last_seen":1790000000,
+                       "inform_url":"http://192.0.2.10:8080/inform",
+                       "inform_ip":"192.0.2.10","cfgversion":"abc123"}
+                    ]}
+                    """)
+                : Ok());
+        var api = new UnifiControllerApi(
+            new HttpClient(handler) { BaseAddress = new Uri("https://controller.test:8443") },
+            "admin", "secret");
+
+        var device = await api.GetDeviceAsync(
+            "default", "AA:BB:CC:DD:EE:FF", CancellationToken.None);
+
+        Assert.NotNull(device);
+        Assert.Equal("U7PRO", device.Model);
+        Assert.True(device.Adopted);
+        Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(1790000000).UtcDateTime, device.LastSeen);
+        Assert.Equal("http://192.0.2.10:8080/inform", device.InformUrl);
+        Assert.Null(device.AuthkeyHex);
+        Assert.Equal(2, handler.Requests.Count);
+        Assert.Equal("/api/login", handler.Requests[0].Path);
+        Assert.Equal("/api/s/default/stat/device", handler.Requests[1].Path);
+    }
+
+    [Fact]
+    public async Task GetDevice_MissingDevice_ReturnsNull()
+    {
+        var handler = new StubHandler(_ => Ok());
+        var api = new UnifiControllerApi(
+            new HttpClient(handler) { BaseAddress = new Uri("https://controller.test:8443") },
+            "admin", "secret");
+
+        var device = await api.GetDeviceAsync(
+            "default", "aa:bb:cc:dd:ee:ff", CancellationToken.None);
+
+        Assert.Null(device);
     }
 }
