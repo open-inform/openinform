@@ -11,7 +11,7 @@ public class UplinkPassthroughFlowTests(OpenInformServerFactory factory) : IClas
     private const string MacColon = "24:5a:4c:20:00:01";
 
     [Fact]
-    public async Task PrimaryInternet_LeaseDuringAck_Rollback_Converges()
+    public async Task PrimaryInternet_RollbackDuringAck_Rearm_Converges()
     {
         using var client = factory.CreateClient();
         var (authKey, adoptionCfgVersion) = await AdoptAsync(client);
@@ -20,6 +20,7 @@ public class UplinkPassthroughFlowTests(OpenInformServerFactory factory) : IClas
 
         var configure = await client.PutAsJsonAsync($"/api/devices/{MacColon}/uplink", new
         {
+            boxId = UplinkTestData.BoxId,
             interfaceName = "eth9",
             apn = "fixture.apn",
             iccid = "00000000000000000000",
@@ -60,50 +61,63 @@ public class UplinkPassthroughFlowTests(OpenInformServerFactory factory) : IClas
             Assert.Equal("http://198.51.100.20:8080/inform", deferred.RootElement.GetProperty("pendingInformUrl").GetString());
         }
 
-        var blockedRollback = await client.PostAsync($"/api/devices/{MacColon}/uplink/rollback", null);
-        Assert.Equal(HttpStatusCode.Conflict, blockedRollback.StatusCode);
+        var rollback = await client.PostAsync($"/api/devices/{MacColon}/uplink/rollback", null);
+        Assert.Equal(HttpStatusCode.Accepted, rollback.StatusCode);
+        using (var waiting = await GetUplinkAsync(client))
+        {
+            Assert.Equal("waiting_for_prior_ack", waiting.RootElement.GetProperty("rollback").GetProperty("state").GetString());
+            Assert.Equal(JsonValueKind.Null, waiting.RootElement.GetProperty("pendingInformUrl").ValueKind);
+            Assert.Equal(OpenInformServerFactory.InformUrl, waiting.RootElement.GetProperty("informUrl").GetString());
+        }
 
         using var late = await InformAsync(client, authKey, adoptionCfgVersion);
         Assert.Equal("noop", late.RootElement.GetProperty("_type").GetString());
 
-        using var endpointPush = await InformAsync(client, authKey, primaryCfgVersion);
-        Assert.Equal("setparam", endpointPush.RootElement.GetProperty("_type").GetString());
-        Assert.Equal("http://198.51.100.20:8080/inform", InformUrl(endpointPush));
-        Assert.Contains("mbb.mode=primary_internet", endpointPush.RootElement.GetProperty("system_cfg").GetString());
-        var endpointCfgVersion = endpointPush.RootElement.GetProperty("cfgversion").GetString()!;
-        Assert.NotEqual(primaryCfgVersion, endpointCfgVersion);
-
-        using (var acknowledged = await GetUplinkAsync(client))
-        {
-            Assert.Equal("primary_internet", acknowledged.RootElement.GetProperty("acknowledgedMode").GetString());
-            Assert.Equal("http://198.51.100.20:8080/inform", acknowledged.RootElement.GetProperty("informUrl").GetString());
-            Assert.Equal(JsonValueKind.Null, acknowledged.RootElement.GetProperty("pendingInformUrl").ValueKind);
-        }
-
-        using var endpointAck = await InformAsync(client, authKey, endpointCfgVersion);
-        Assert.Equal("noop", endpointAck.RootElement.GetProperty("_type").GetString());
-
-        var rollback = await client.PostAsync($"/api/devices/{MacColon}/uplink/rollback", null);
-        Assert.Equal(HttpStatusCode.Accepted, rollback.StatusCode);
-
-        using var failoverPush = await InformAsync(client, authKey, endpointCfgVersion);
+        using var failoverPush = await InformAsync(client, authKey, primaryCfgVersion);
         Assert.Equal("setparam", failoverPush.RootElement.GetProperty("_type").GetString());
+        var failoverCfgVersion = failoverPush.RootElement.GetProperty("cfgversion").GetString()!;
         var failoverCfg = failoverPush.RootElement.GetProperty("system_cfg").GetString()!;
         Assert.Contains("mbb.mode=failover", failoverCfg);
         Assert.Contains("mbb.gre.tunnel.ip=100.64.0.0", failoverCfg);
         Assert.Contains("mbb.gre.tunnel.netmask=255.255.255.254", failoverCfg);
         Assert.Equal(OpenInformServerFactory.InformUrl, InformUrl(failoverPush));
-        var failoverCfgVersion = failoverPush.RootElement.GetProperty("cfgversion").GetString()!;
+
+        using (var eventsClient = factory.CreateUnauthenticatedClient())
+        using (var renewed = await UplinkEventTestClient.PostAsync(eventsClient, LeaseJson(2), "flow-lease-2"))
+            Assert.Equal(HttpStatusCode.OK, renewed.StatusCode);
+
+        var blockedPrimary = await client.PostAsJsonAsync($"/api/devices/{MacColon}/uplink/mode", new
+        {
+            mode = "primary_internet",
+        });
+        Assert.Equal(HttpStatusCode.Conflict, blockedPrimary.StatusCode);
 
         using var failoverAck = await InformAsync(client, authKey, failoverCfgVersion);
         Assert.Equal("noop", failoverAck.RootElement.GetProperty("_type").GetString());
-        using var final = await GetUplinkAsync(client);
-        Assert.Equal("failover", final.RootElement.GetProperty("acknowledgedMode").GetString());
-        Assert.Equal(OpenInformServerFactory.InformUrl, final.RootElement.GetProperty("informUrl").GetString());
+        using (var acknowledged = await GetUplinkAsync(client))
+        {
+            Assert.Equal("failover", acknowledged.RootElement.GetProperty("acknowledgedMode").GetString());
+            Assert.Equal(OpenInformServerFactory.InformUrl, acknowledged.RootElement.GetProperty("informUrl").GetString());
+            Assert.Equal("acknowledged", acknowledged.RootElement.GetProperty("rollback").GetProperty("state").GetString());
+            Assert.True(acknowledged.RootElement.GetProperty("rollback").GetProperty("required").GetBoolean());
+        }
+
+        var rearm = await client.PostAsync($"/api/devices/{MacColon}/uplink/rearm", null);
+        Assert.Equal(HttpStatusCode.OK, rearm.StatusCode);
+        var rearmedPrimary = await client.PostAsJsonAsync($"/api/devices/{MacColon}/uplink/mode", new
+        {
+            mode = "primary_internet",
+        });
+        Assert.Equal(HttpStatusCode.Accepted, rearmedPrimary.StatusCode);
+
+        using var rearmedPush = await InformAsync(client, authKey, failoverCfgVersion);
+        Assert.Equal("setparam", rearmedPush.RootElement.GetProperty("_type").GetString());
+        Assert.Contains("mbb.mode=primary_internet", rearmedPush.RootElement.GetProperty("system_cfg").GetString());
+        Assert.Equal(OpenInformServerFactory.InformUrl, InformUrl(rearmedPush));
     }
 
     private static string LeaseJson(int generation) =>
-        $$"""{"interface":"eth9","address":"198.51.100.20","prefix_length":24,"gateway":"198.51.100.1","event":"acquired","generation":{{generation}}}""";
+        $$"""{"box_id":"{{UplinkTestData.BoxId}}","interface":"eth9","address":"198.51.100.20","prefix_length":24,"gateway":"198.51.100.1","event":"acquired","generation":{{generation}}}""";
 
     private static string InformUrl(JsonDocument push) =>
         InformFixtures.ParseMgmtCfg(push.RootElement.GetProperty("mgmt_cfg").GetString()!)["inform_url"];

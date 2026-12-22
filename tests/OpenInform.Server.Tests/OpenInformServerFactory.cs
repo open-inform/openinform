@@ -2,6 +2,11 @@ using System.Net.Http.Headers;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using OpenInform.Data;
+using OpenInform.Data.Entities;
+using OpenInform.Server.Security;
+using OpenInform.Server.Services;
 
 namespace OpenInform.Server.Tests;
 
@@ -16,7 +21,6 @@ public class OpenInformServerFactory : WebApplicationFactory<Program>
     public const string InformUrl = "http://controller.test:8080/inform";
     public const string StunUrl = "stun://controller.test:3478";
     public const string AdminApiKey = "test-only-admin-key";
-    public const string UplinkHmacSecret = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=";
 
     private readonly string _dbPath = Path.Combine(Path.GetTempPath(), $"openinform-server-tests-{Guid.NewGuid():N}.db");
     private readonly string _testStateDirectory = Path.Combine(Path.GetTempPath(), $"openinform-server-tests-{Guid.NewGuid():N}");
@@ -37,18 +41,47 @@ public class OpenInformServerFactory : WebApplicationFactory<Program>
     public new HttpClient CreateClient()
     {
         var client = base.CreateClient();
+        EnsureUplinkBox();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", AdminApiKey);
         return client;
     }
 
-    public HttpClient CreateUnauthenticatedClient() => base.CreateClient();
+    public HttpClient CreateUnauthenticatedClient()
+    {
+        var client = base.CreateClient();
+        EnsureUplinkBox();
+        return client;
+    }
 
     /// <summary>Discovery is off by default so tests never open UDP sockets.</summary>
     protected virtual bool DiscoveryEnabled => false;
 
     protected virtual int DiscoveryPort => 10001;
 
-    protected virtual string? UplinkSecret => UplinkHmacSecret;
+    internal void EnsureUplinkBox()
+    {
+        using var scope = Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<OpenInformDbContext>();
+        if (db.UplinkBoxes.Any(b => b.Id == UplinkTestData.BoxId))
+            return;
+        var protector = scope.ServiceProvider.GetRequiredService<ISecretProtector>();
+        db.UplinkBoxes.Add(new UplinkBox
+        {
+            Id = UplinkTestData.BoxId,
+            Name = "Test box",
+            EventUrl = UplinkTestData.EventUrl,
+            CreatedAt = DateTime.UtcNow,
+        });
+        db.UplinkBoxKeys.Add(new UplinkBoxKey
+        {
+            BoxId = UplinkTestData.BoxId,
+            KeyId = UplinkTestData.KeyId,
+            ProtectedSecret = protector.Protect(UplinkTestData.Secret),
+            State = UplinkBoxService.Active,
+            CreatedAt = DateTime.UtcNow,
+        });
+        db.SaveChanges();
+    }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -57,7 +90,6 @@ public class OpenInformServerFactory : WebApplicationFactory<Program>
             config.AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["Admin:ApiKey"] = AdminApiKey,
-                ["Uplink:HmacSecret"] = UplinkSecret,
                 ["Ssh:MasterKeyPath"] = Path.Combine(_testStateDirectory, "ssh-master.key"),
                 ["OpenInform:ControllerUuid"] = ControllerUuid,
                 ["OpenInform:InformUrl"] = InformUrl,

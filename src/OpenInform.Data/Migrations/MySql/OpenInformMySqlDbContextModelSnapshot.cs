@@ -277,6 +277,9 @@ namespace OpenInform.Data.Migrations.MySql
                         .HasMaxLength(32)
                         .HasColumnType("varchar(32)");
 
+                    b.Property<Guid>("BoxId")
+                        .HasColumnType("char(36)");
+
                     b.Property<string>("DesiredMode")
                         .IsRequired()
                         .HasMaxLength(32)
@@ -307,6 +310,10 @@ namespace OpenInform.Data.Migrations.MySql
                         .IsRequired()
                         .HasMaxLength(15)
                         .HasColumnType("varchar(15)");
+
+                    b.Property<string>("LastEventBodySha256")
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
 
                     b.Property<long>("LastGeneration")
                         .HasColumnType("bigint");
@@ -346,6 +353,34 @@ namespace OpenInform.Data.Migrations.MySql
                     b.Property<bool>("Roaming")
                         .HasColumnType("tinyint(1)");
 
+                    b.Property<DateTime?>("RollbackAcknowledgedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<bool>("RollbackAwaitingPriorAck")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<long?>("RollbackGeneration")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("RollbackLastError")
+                        .HasMaxLength(1024)
+                        .HasColumnType("varchar(1024)");
+
+                    b.Property<string>("RollbackReason")
+                        .HasMaxLength(32)
+                        .HasColumnType("varchar(32)");
+
+                    b.Property<DateTime?>("RollbackRequestedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<bool>("RollbackRequired")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("RollbackState")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("varchar(32)");
+
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("datetime(6)");
 
@@ -358,7 +393,7 @@ namespace OpenInform.Data.Migrations.MySql
                     b.HasIndex("DeviceId")
                         .IsUnique();
 
-                    b.HasIndex("InterfaceName")
+                    b.HasIndex("BoxId", "InterfaceName")
                         .IsUnique();
 
                     b.ToTable("DeviceUplinks");
@@ -650,8 +685,81 @@ namespace OpenInform.Data.Migrations.MySql
                     b.ToTable("SshSessionAudits");
                 });
 
+            modelBuilder.Entity("OpenInform.Data.Entities.UplinkBox", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime?>("DisabledAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("EventUrl")
+                        .IsRequired()
+                        .HasMaxLength(2048)
+                        .HasColumnType("varchar(2048)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("varchar(128)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("UplinkBoxes");
+                });
+
+            modelBuilder.Entity("OpenInform.Data.Entities.UplinkBoxKey", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<Guid>("BoxId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("KeyId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<DateTime?>("LastUsedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("ProtectedSecret")
+                        .IsRequired()
+                        .HasMaxLength(2048)
+                        .HasColumnType("varchar(2048)");
+
+                    b.Property<DateTime?>("RevokedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("varchar(16)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BoxId", "KeyId")
+                        .IsUnique();
+
+                    b.ToTable("UplinkBoxKeys");
+                });
+
             modelBuilder.Entity("OpenInform.Data.Entities.UplinkEventDelivery", b =>
                 {
+                    b.Property<Guid>("BoxId")
+                        .HasColumnType("char(36)");
+
                     b.Property<string>("DeliveryId")
                         .HasMaxLength(128)
                         .HasColumnType("varchar(128)");
@@ -669,10 +777,15 @@ namespace OpenInform.Data.Migrations.MySql
                         .HasMaxLength(15)
                         .HasColumnType("varchar(15)");
 
+                    b.Property<string>("KeyId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
                     b.Property<DateTime>("ReceivedAt")
                         .HasColumnType("datetime(6)");
 
-                    b.HasKey("DeliveryId");
+                    b.HasKey("BoxId", "DeliveryId");
 
                     b.ToTable("UplinkEventDeliveries");
                 });
@@ -741,11 +854,19 @@ namespace OpenInform.Data.Migrations.MySql
 
             modelBuilder.Entity("OpenInform.Data.Entities.DeviceUplink", b =>
                 {
+                    b.HasOne("OpenInform.Data.Entities.UplinkBox", "Box")
+                        .WithMany()
+                        .HasForeignKey("BoxId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("OpenInform.Data.Entities.Device", "Device")
                         .WithOne()
                         .HasForeignKey("OpenInform.Data.Entities.DeviceUplink", "DeviceId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("Box");
 
                     b.Navigation("Device");
                 });
@@ -819,6 +940,28 @@ namespace OpenInform.Data.Migrations.MySql
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("OpenInform.Data.Entities.UplinkBoxKey", b =>
+                {
+                    b.HasOne("OpenInform.Data.Entities.UplinkBox", "Box")
+                        .WithMany("Keys")
+                        .HasForeignKey("BoxId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Box");
+                });
+
+            modelBuilder.Entity("OpenInform.Data.Entities.UplinkEventDelivery", b =>
+                {
+                    b.HasOne("OpenInform.Data.Entities.UplinkBox", "Box")
+                        .WithMany()
+                        .HasForeignKey("BoxId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Box");
+                });
+
             modelBuilder.Entity("OpenInform.Data.Entities.WifiNetwork", b =>
                 {
                     b.HasOne("OpenInform.Data.Entities.Site", "Site")
@@ -839,6 +982,11 @@ namespace OpenInform.Data.Migrations.MySql
                     b.Navigation("PortProfiles");
 
                     b.Navigation("WifiNetworks");
+                });
+
+            modelBuilder.Entity("OpenInform.Data.Entities.UplinkBox", b =>
+                {
+                    b.Navigation("Keys");
                 });
 #pragma warning restore 612, 618
         }

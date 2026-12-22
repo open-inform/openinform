@@ -38,7 +38,7 @@ The profile applies only to inform model identifiers `U5GMAXO` and
 fails closed and receives no generated mobile `system_cfg`.
 
 Configure the uplink before requesting a mode change. The configuration body
-contains the downstream `interfaceName`, mobile `apn`, `iccid`, `authType`,
+contains the enrolled `boxId`, downstream `interfaceName`, mobile `apn`, `iccid`, `authType`,
 `pdpType`, optional `username` and `password`, `roaming`,
 `failoverTunnelAddress`, `failoverTunnelNetmask`, and `recoveryInformUrl`.
 Failover addressing must be IPv4 with a contiguous netmask. The recovery URL
@@ -50,7 +50,8 @@ inputs only; the uplink status response does not return them.
 | `PUT /api/devices/{mac}/uplink` | Operator | Create or update the mobile profile and failover recovery data |
 | `GET /api/devices/{mac}/uplink` | Viewer | Read non-secret desired, acknowledged, lease, and recovery state |
 | `POST /api/devices/{mac}/uplink/mode` | Operator | Request `failover` or `primary_internet` with body `{"mode":"..."}` |
-| `POST /api/devices/{mac}/uplink/rollback` | Operator | Restore failover and the recovery inform URL |
+| `POST /api/devices/{mac}/uplink/rollback` | Operator | Latch failover recovery and restore the recovery inform URL |
+| `POST /api/devices/{mac}/uplink/rearm` | Operator | Clear acknowledged rollback before allowing primary Internet again |
 
 Mode changes use the normal `system_cfg`, `mgmt_cfg`, and `cfgversion` flow.
 Primary Internet omits `mbb.gre.tunnel.*`; failover includes both validated
