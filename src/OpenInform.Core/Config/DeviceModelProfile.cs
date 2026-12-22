@@ -68,6 +68,10 @@ public sealed record DeviceModelProfile(
 
     public bool SwitchQos { get; init; }
 
+    public bool SwitchDot1x { get; init; } = true;
+
+    public bool FastapplyPortVlanInSystemCfg { get; init; }
+
     public bool SwitchStp { get; init; } = true;
 
     public bool Hostname { get; init; }
@@ -105,19 +109,8 @@ public sealed record DeviceModelProfile(
             UplinkIfname: "eth0"),
 
         // Captured: inform-usw-pro-max-24.json / setparam-usw-pro-max-24-baseline.json.
-        ["USW-Pro-Max-24"] = new DeviceModelProfile(
-            "USW-Pro-Max-24",
-            DeviceModelKind.SwitchFastapply,
-            CountryCode: null,
-            Ports: Enumerable.Range(1, 24).Select(i => new SwitchPortProfile(i, $"Port {i}"))
-                .Concat([new SwitchPortProfile(25, "SFP+ 1"), new SwitchPortProfile(26, "SFP+ 2")]).ToList(),
-            Radios: [],
-            Etherlight: true,
-            Rps: true,
-            Lcm: true,
-            SwitchAclComment: true,
-            SshIfname: "eth0",
-            UplinkIfname: "eth0"),
+        ["USW-Pro-Max-24"] = UswProMax24,
+        ["USPM24"] = UswProMax24Current,
 
         // Captured online on controller 9.0.108 / firmware 7.5.15.17146.
         ["USW-Pro-Max-16"] = UswProMax16,
@@ -142,6 +135,46 @@ public sealed record DeviceModelProfile(
         // pushing switch.port.N.poe to this model is what sent the test unit
         // dark (2026-09-21, cause not proven but the only structural delta).
         ["USM25G8"] = UswFlex25G8,
+        ["USWED36"] = Uswed36,
+        ["ECSAGG"] = EcsAggregation,
+        ["USWF066"] = EcsAggregation,
+        ["USXG24"] = UswEnterpriseXg24,
+    };
+
+    private static DeviceModelProfile UswProMax24 => new(
+        "USW-Pro-Max-24",
+        DeviceModelKind.SwitchFastapply,
+        CountryCode: null,
+        Ports: NumberedPorts(24, "Port").Concat(NumberedPorts(2, "SFP+", 25, 1)).ToList(),
+        Radios: [],
+        Etherlight: true,
+        Rps: true,
+        Lcm: true,
+        SwitchAclComment: true,
+        SshIfname: "eth0",
+        UplinkIfname: "eth0")
+    {
+        Hostname = true,
+    };
+
+    private static DeviceModelProfile UswProMax24Current => UswProMax24 with
+    {
+        SwitchQos = true,
+        LcmOrientation = "0",
+        SshdComment = false,
+        EtherlightNetworkColors =
+        [
+            new EtherlightColor(0, "5eff14"),
+            new EtherlightColor(0, "ffffff"),
+            new EtherlightColor(0, "ff05ef"),
+            new EtherlightColor(1, "0544ff"),
+            new EtherlightColor(0, "ff6c14"),
+        ],
+    };
+
+    private static DeviceModelProfile Uswed36 => UswFlex25G8 with
+    {
+        FastapplyPortVlanInSystemCfg = true,
     };
 
     private static DeviceModelProfile UswProMax16 => new(
@@ -158,6 +191,7 @@ public sealed record DeviceModelProfile(
         UplinkIfname: "eth0")
     {
         SwitchQos = true,
+        Hostname = true,
         LcmOrientation = "0",
         SshdComment = false,
         EtherlightNetworkColors =
@@ -238,6 +272,52 @@ public sealed record DeviceModelProfile(
         SshdComment = false,
     };
 
+    private static DeviceModelProfile EcsAggregation => new(
+        "ECSAGG",
+        DeviceModelKind.SwitchLegacy,
+        CountryCode: null,
+        Ports: NumberedPorts(48, "SFP28").Concat(NumberedPorts(6, "QSFP28", 49)).ToList(),
+        Radios: [],
+        Etherlight: true,
+        Rps: false,
+        Lcm: true,
+        SwitchAclComment: true,
+        SshIfname: "eth1",
+        UplinkIfname: "eth1")
+    {
+        Hostname = true,
+        SwitchDot1x = false,
+        LcmOrientation = "0",
+        SshdComment = false,
+        EtherlightNetworkColors =
+        [
+            new EtherlightColor(0, "5eff14"),
+            new EtherlightColor(0, "ffffff"),
+            new EtherlightColor(2, "ff05ef"),
+            new EtherlightColor(1, "0544ff"),
+            new EtherlightColor(0, "ff6c14"),
+        ],
+    };
+
+    private static DeviceModelProfile UswEnterpriseXg24 => new(
+        "USXG24",
+        DeviceModelKind.SwitchLegacy,
+        CountryCode: null,
+        Ports: NumberedPorts(24, "Port").Concat(NumberedPorts(2, "SFP28", 25, 25)).ToList(),
+        Radios: [],
+        Etherlight: false,
+        Rps: true,
+        Lcm: true,
+        SwitchAclComment: true,
+        SshIfname: "eth0",
+        UplinkIfname: "eth0")
+    {
+        SwitchQos = true,
+        Hostname = true,
+        LcmOrientation = "0",
+        SshdComment = false,
+    };
+
     private static IReadOnlyList<SwitchPortProfile> NumberedPorts(
         int count, string prefix, int first = 1, int nameFirst = 1, int poeThrough = 0) =>
         Enumerable.Range(0, count)
@@ -261,6 +341,7 @@ public sealed record DeviceModelProfile(
         UplinkIfname: "eth0")
     {
         Esp32Classic = true,
+        Hostname = true,
     };
 
     private static DeviceModelProfile UswFlex25G8 => new(
@@ -277,6 +358,7 @@ public sealed record DeviceModelProfile(
         UplinkIfname: "eth0")
     {
         Esp32Classic = true,
+        Hostname = true,
     };
 
     // Property, not a field: the catalog initializer above references it,

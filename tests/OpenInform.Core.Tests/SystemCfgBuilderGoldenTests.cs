@@ -25,7 +25,7 @@ public class SystemCfgBuilderGoldenTests
 
         Assert.NotNull(result);
         Assert.Null(result.SwitchportCfg);
-        AssertFixtureLines("setparam-usw-aggregation-baseline", result.SystemCfg);
+        GoldenFixture.AssertSystemCfg("setparam-usw-aggregation-baseline", result.SystemCfg);
     }
 
     [Fact]
@@ -44,7 +44,7 @@ public class SystemCfgBuilderGoldenTests
             });
 
         Assert.NotNull(result);
-        AssertFixtureLines("setparam-usw-aggregation-vlan100-port3-override", result.SystemCfg);
+        GoldenFixture.AssertSystemCfg("setparam-usw-aggregation-vlan100-port3-override", result.SystemCfg);
 
         // Per-port VLAN membership is NOT in system_cfg on this generation;
         // it is delivered via the switchport section instead (doc 11).
@@ -60,7 +60,7 @@ public class SystemCfgBuilderGoldenTests
         var result = SystemCfgBuilder.Build(new Device { Model = "USW-Pro-Max-16" }, ProMax16Context());
 
         Assert.NotNull(result);
-        AssertFixtureLines("setparam-usw-pro-max-16-baseline", result.SystemCfg);
+        GoldenFixture.AssertSystemCfg("setparam-usw-pro-max-16-baseline", result.SystemCfg);
     }
 
     [Fact]
@@ -78,7 +78,7 @@ public class SystemCfgBuilderGoldenTests
             });
 
         Assert.NotNull(result);
-        AssertFixtureLines("setparam-usw-pro-max-16-baseline", result.SystemCfg);
+        GoldenFixture.AssertSystemCfg("setparam-usw-pro-max-16-baseline", result.SystemCfg);
         Assert.DoesNotContain("switch.port.16.vlan", result.SystemCfg);
         Assert.NotNull(result.SwitchportCfg);
         Assert.Contains("switchport.port.16.native=4", result.SwitchportCfg);
@@ -100,7 +100,7 @@ public class SystemCfgBuilderGoldenTests
 
         Assert.NotNull(result);
         Assert.Null(result.SwitchportCfg);
-        AssertFixtureLines("setparam-usw-pro-max-48-baseline", result.SystemCfg);
+        GoldenFixture.AssertSystemCfg("setparam-usw-pro-max-48-baseline", result.SystemCfg);
     }
 
     [Fact]
@@ -123,7 +123,7 @@ public class SystemCfgBuilderGoldenTests
 
         Assert.NotNull(result);
         Assert.Null(result.SwitchportCfg);
-        AssertFixtureLines("setparam-usw-pro-aggregation-baseline", result.SystemCfg);
+        GoldenFixture.AssertSystemCfg("setparam-usw-pro-aggregation-baseline", result.SystemCfg);
     }
 
     [Fact]
@@ -140,7 +140,7 @@ public class SystemCfgBuilderGoldenTests
 
         Assert.NotNull(result);
         Assert.Null(result.SwitchportCfg);
-        AssertFixtureLines("setparam-usw-enterprise-24-poe-baseline", result.SystemCfg);
+        GoldenFixture.AssertSystemCfg("setparam-usw-enterprise-24-poe-baseline", result.SystemCfg);
     }
 
     [Theory]
@@ -187,7 +187,7 @@ public class SystemCfgBuilderGoldenTests
 
         Assert.NotNull(result);
         Assert.Null(result.SwitchportCfg);
-        AssertFixtureLines("setparam-usw-pro-max-24-baseline", result.SystemCfg);
+        GoldenFixture.AssertSystemCfg("setparam-usw-pro-max-24-baseline", result.SystemCfg);
     }
 
     [Fact]
@@ -232,7 +232,7 @@ public class SystemCfgBuilderGoldenTests
 
         Assert.NotNull(result);
         Assert.Null(result.SwitchportCfg);
-        AssertFixtureLines("setparam-u7-pro-xg-b-with-fixture-ssid", result.SystemCfg);
+        GoldenFixture.AssertSystemCfg("setparam-u7-pro-xg-b-with-fixture-ssid", result.SystemCfg);
     }
 
     [Fact]
@@ -244,7 +244,7 @@ public class SystemCfgBuilderGoldenTests
 
         Assert.NotNull(result);
         Assert.Null(result.SwitchportCfg);
-        AssertFixtureLines("setparam-usw-flex-2-5g-8-baseline", result.SystemCfg);
+        GoldenFixture.AssertSystemCfg("setparam-usw-flex-2-5g-8-baseline", result.SystemCfg);
     }
 
     [Fact]
@@ -256,7 +256,7 @@ public class SystemCfgBuilderGoldenTests
 
         Assert.NotNull(result);
         Assert.Null(result.SwitchportCfg);
-        AssertFixtureLines("setparam-usm25g8-nonp-baseline", result.SystemCfg);
+        GoldenFixture.AssertSystemCfg("setparam-usm25g8-nonp-baseline", result.SystemCfg);
     }
 
     private static ProvisionContext LegacyContext(params int[] vlanIds) =>
@@ -314,59 +314,4 @@ public class SystemCfgBuilderGoldenTests
         SyslogEncryptionKey = Sentinel,
     };
 
-    private static void AssertFixtureLines(string fixtureName, string actual)
-    {
-        var expected = LoadFixture(fixtureName)
-            .Split('\n', StringSplitOptions.RemoveEmptyEntries);
-        var actualLines = actual.Split('\n', StringSplitOptions.RemoveEmptyEntries);
-
-        var mismatches = new List<string>();
-        var count = Math.Max(expected.Length, actualLines.Length);
-        for (var i = 0; i < count; i++)
-        {
-            var exp = i < expected.Length ? expected[i] : "<missing>";
-            var act = i < actualLines.Length ? actualLines[i] : "<missing>";
-            // Scrubbed values: the key must match and the value must be
-            // present (an empty unifi.key is a captured misbehavior); the
-            // exact value is unknowable.
-            if (exp.Contains("<scrubbed", StringComparison.Ordinal))
-            {
-                if (KeyOf(exp) != KeyOf(act))
-                    mismatches.Add($"line {i}: expected key {KeyOf(exp)}, got {act}");
-                else if (act.Length == KeyOf(act).Length + 1)
-                    mismatches.Add($"line {i}: empty value for {KeyOf(exp)}");
-            }
-            else if (exp != act)
-            {
-                mismatches.Add($"line {i}: expected '{exp}', got '{act}'");
-            }
-
-            if (mismatches.Count >= 20)
-                break;
-        }
-
-        Assert.True(mismatches.Count == 0,
-            $"{fixtureName}: {mismatches.Count} mismatch(es) " +
-            $"(expected {expected.Length} lines, got {actualLines.Length}):\n" +
-            string.Join('\n', mismatches));
-    }
-
-    private static string KeyOf(string line) =>
-        line.Split('=', 2)[0];
-
-    private static string LoadFixture(string name)
-    {
-        var path = Path.Combine(FixturesDir(), name + ".json");
-        using var doc = JsonDocument.Parse(File.ReadAllText(path));
-        return doc.RootElement.GetProperty("system_cfg").GetString()!;
-    }
-
-    private static string FixturesDir()
-    {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "OpenInform.sln")))
-            dir = dir.Parent;
-        Assert.NotNull(dir);
-        return Path.Combine(dir.FullName, "tests", "fixtures");
-    }
 }

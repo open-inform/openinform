@@ -25,6 +25,8 @@ public static class PortIntentMapper
         LldpMedEnabled = profile.LldpMedEnabled,
         LldpMedTopologyNotify = profile.LldpMedTopologyNotify,
         PortSecurity = profile.PortSecurity,
+        OpMode = profile.OpMode,
+        MirrorPort = profile.MirrorPort,
     };
 
     public static void Apply(PortProfile profile, PortIntent intent)
@@ -44,6 +46,8 @@ public static class PortIntentMapper
         profile.LldpMedEnabled = intent.LldpMedEnabled;
         profile.LldpMedTopologyNotify = intent.LldpMedTopologyNotify;
         profile.PortSecurity = intent.PortSecurity;
+        profile.OpMode = intent.OpMode;
+        profile.MirrorPort = intent.MirrorPort;
     }
 
     public static string SerializeOverrides(IEnumerable<DevicePortOverride> overrides) =>

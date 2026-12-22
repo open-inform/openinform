@@ -1,7 +1,9 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
 using OpenInform.Core.Inform;
+using OpenInform.Data;
 
 namespace OpenInform.Server.Tests;
 
@@ -24,11 +26,16 @@ public class AdminEndpointTests(OpenInformServerFactory factory) : IClassFixture
         var entry = list.RootElement.EnumerateArray().Single(d => d.GetProperty("mac").GetString() == Mac);
         Assert.Equal("Pending", entry.GetProperty("state").GetString());
         Assert.Equal(JsonValueKind.String, entry.GetProperty("lastInformAt").ValueKind);
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<OpenInformDbContext>();
+        var expectedSiteId = db.Devices.Single(device => device.MAC == Mac).SiteId;
+        Assert.Equal(expectedSiteId, entry.GetProperty("siteId").GetInt32());
 
         // MAC in the path accepts separators and case differences.
         using var single = JsonDocument.Parse(await client.GetStringAsync("/api/devices/24:5A:4C:10:00:47"));
         Assert.Equal(Mac, single.RootElement.GetProperty("mac").GetString());
         Assert.Equal("Pending", single.RootElement.GetProperty("state").GetString());
+        Assert.Equal(expectedSiteId, single.RootElement.GetProperty("siteId").GetInt32());
     }
 
     [Fact]

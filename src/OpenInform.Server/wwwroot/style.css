@@ -162,3 +162,25 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   .status-grid dl, .job-status dl { grid-template-columns: 1fr; }
   #terminal-container { min-height: 260px; }
 }
+
+body.port-intent { color-scheme: light; max-width: 1100px; margin: 2rem auto; padding: 0 1rem; background: #f4f6f8; color: #17202a; }
+body.port-intent section { background: #ffffff; border: 1px solid #c7d0d9; border-radius: 8px; padding: 1rem; margin: 1rem 0; }
+body.port-intent h2 { font-size: 1.5em; margin: .83em 0; text-transform: none; letter-spacing: normal; color: inherit; }
+body.port-intent .editors { display: grid; grid-template-columns: repeat(auto-fit,minmax(220px,1fr)); gap: .75rem; }
+body.port-intent label { display: flex; flex-direction: column; gap: .25rem; font-size: .9rem; }
+body.port-intent input, body.port-intent select, body.port-intent button { font: inherit; padding: .45rem; }
+body.port-intent input, body.port-intent select { background: #ffffff; color: #17202a; border: 1px solid #8795a1; border-radius: 4px; }
+body.port-intent button { background: #175cd3; color: #ffffff; border: 0; border-radius: 4px; cursor: pointer; margin: .5rem .5rem 0 0; }
+body.port-intent button.secondary { background: #475467; }
+body.port-intent button.danger { background: #b42318; color: #ffffff; }
+body.port-intent #status { min-height: 1.5rem; font-weight: 600; }
+body.port-intent pre { white-space: pre-wrap; overflow-wrap: anywhere; background: #eef2f6; color: #17202a; padding: .75rem; }
+body.port-intent a { color: #175cd3; }
+
+@media (prefers-color-scheme: dark) {
+  body.port-intent { color-scheme: dark; background: #111820; color: #eef4f8; }
+  body.port-intent section { background: #1b2632; border-color: #506174; }
+  body.port-intent input, body.port-intent select { background: #111820; color: #eef4f8; border-color: #8193a8; }
+  body.port-intent pre { background: #111820; color: #eef4f8; }
+  body.port-intent a { color: #84adff; }
+}

@@ -60,9 +60,36 @@ migration update while it retries the firmware download. Resolve or cancel
 that upgrade through the neighbor controller before retrying the move. Do not
 edit another controller's database as a routine migration procedure.
 
+## Import through a co-located operator
+
+`POST /api/unifi-neighbor/devices/{mac}/import` accepts a device inventory
+record from a trusted co-located migration operator. The request includes the
+existing inform key and configuration version; neither is returned by the
+inventory API. OpenInform creates the same pending, key-preserving record as a
+neighbor move without requiring its own process to connect to MongoDB.
+
+The caller must be authorized as an Operator. Keep this endpoint on the same
+authenticated admin boundary as other configuration writes. A caller that can
+supply device keys has the same authority as one that can read the neighbor
+database, so do not expose it as a separate unauthenticated service.
+
 ## Move back to UniFi
 
-`POST /api/devices/{mac}/release` accepts a JSON body containing `informUrl`:
+`POST /api/devices/{mac}/migrate` accepts a JSON body containing `informUrl`:
+
+```json
+{"informUrl":"http://192.0.2.10:8080/inform"}
+```
+
+On the device's next inform, OpenInform returns a setparam containing the new
+inform URL and omits `authkey`. The device keeps its existing key and can be
+adopted again by the original controller. OpenInform retains its device record
+and pending migration state so that the migration can be reversed. Verify a
+fresh inform and completed adoption on the destination before treating the
+move as successful.
+
+`POST /api/devices/{mac}/release` accepts the same JSON shape but has different
+key semantics:
 
 ```json
 {"informUrl":"http://192.0.2.10:8080/inform"}

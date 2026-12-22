@@ -8,6 +8,7 @@ public sealed class PortProfileEndpointTests
 {
     private const int SiteId = 1;
     private const int DeviceId = 1;
+    private const int EtherlightDeviceId = 2;
 
     [Fact]
     public async Task ProfileCrud_PersistsFullIntentAndRejectsDuplicateNames()
@@ -104,6 +105,130 @@ public sealed class PortProfileEndpointTests
     }
 
     [Fact]
+    public async Task MirrorOverrides_ValidateEffectiveIntentAndPersist()
+    {
+        await using var host = await CreateHostAsync();
+        using var saved = await host.RequestAsync(HttpMethod.Put, $"/api/devices/{DeviceId}/port-overrides",
+            new[] { new { portIdx = 23, opMode = "mirror", mirrorPort = 10 } });
+        Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+        using var loaded = await host.RequestAsync(HttpMethod.Get, $"/api/devices/{DeviceId}/port-overrides");
+        using var loadedJson = await Json(loaded);
+        var port = loadedJson.RootElement.EnumerateArray().Single();
+        Assert.Equal("mirror", port.GetProperty("opMode").GetString());
+        Assert.Equal(10, port.GetProperty("mirrorPort").GetInt32());
+
+        object[] invalid =
+        [
+            new[] { new { portIdx = 1, opMode = "mirror" } },
+            new[] { new { portIdx = 1, opMode = "mirror", mirrorPort = 1 } },
+            new[] { new { portIdx = 1, opMode = "mirror", mirrorPort = 99 } },
+            new[] { new { portIdx = 1, opMode = "mirror", mirrorPort = 10, nativeVlanId = 2 } },
+            new[] { new { portIdx = 1, opMode = "mirror", mirrorPort = 10, enabled = false } },
+            new[] { new { portIdx = 1, opMode = "aggregate", mirrorPort = 10 } },
+            new[] { new { portIdx = 1, mirrorPort = 10 } },
+            new object[]
+            {
+                new { portIdx = 1, opMode = "mirror", mirrorPort = 2 },
+                new { portIdx = 2, enabled = false },
+            },
+            new object[]
+            {
+                new { portIdx = 1, opMode = "mirror", mirrorPort = 2 },
+                new { portIdx = 2, opMode = "mirror", mirrorPort = 1 },
+            },
+        ];
+        foreach (var request in invalid)
+        {
+            using var response = await host.RequestAsync(
+                HttpMethod.Put, $"/api/devices/{DeviceId}/port-overrides", request);
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        }
+
+        using var profile = await CreateProfile(host, "Mirror source", new
+        {
+            nativeVlanId = 1,
+            opMode = "mirror",
+            mirrorPort = 10,
+        });
+        Assert.Equal(HttpStatusCode.Created, profile.StatusCode);
+        using var inherited = await host.RequestAsync(HttpMethod.Put, $"/api/devices/{DeviceId}/port-overrides",
+            new[] { new { portIdx = 23, profile = "Mirror source" } });
+        Assert.Equal(HttpStatusCode.OK, inherited.StatusCode);
+
+        using var selfProfile = await CreateProfile(host, "Self mirror", new
+        {
+            nativeVlanId = 1,
+            opMode = "mirror",
+            mirrorPort = 23,
+        });
+        Assert.Equal(HttpStatusCode.Created, selfProfile.StatusCode);
+        using var inheritedSelf = await host.RequestAsync(HttpMethod.Put, $"/api/devices/{DeviceId}/port-overrides",
+            new[] { new { portIdx = 23, profile = "Self mirror" } });
+        Assert.Equal(HttpStatusCode.BadRequest, inheritedSelf.StatusCode);
+    }
+
+    [Fact]
+    public async Task EtherlightOverrides_ValidatePersistAndReset()
+    {
+        await using var host = await CreateHostAsync();
+        var path = $"/api/devices/{EtherlightDeviceId}/etherlight-colors";
+        using var initial = await host.RequestAsync(HttpMethod.Get, path);
+        Assert.Equal(HttpStatusCode.OK, initial.StatusCode);
+        using var initialJson = await Json(initial);
+        Assert.Equal(JsonValueKind.Null, initialJson.RootElement.GetProperty("colors").ValueKind);
+
+        object[] colors =
+        [
+            new { slot = 2, id = 1, code = "FFFFFF" },
+            new { slot = 1, id = 4, code = "5eff14" },
+        ];
+        using var saved = await host.RequestAsync(HttpMethod.Put, path, new { colors });
+        Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+        using var loaded = await host.RequestAsync(HttpMethod.Get, path);
+        using var loadedJson = await Json(loaded);
+        var savedColors = loadedJson.RootElement.GetProperty("colors").EnumerateArray().ToArray();
+        Assert.Equal([1, 2], savedColors.Select(color => color.GetProperty("slot").GetInt32()));
+        Assert.Equal(4, savedColors[0].GetProperty("id").GetInt32());
+        Assert.Equal("5eff14", savedColors[0].GetProperty("code").GetString());
+        Assert.Equal("ffffff", savedColors[1].GetProperty("code").GetString());
+
+        object[] invalid =
+        [
+            new { colors = new[] { new { slot = 0, id = 0, code = "ffffff" } } },
+            new { colors = new[] { new { slot = 1, id = 5, code = "ffffff" } } },
+            new { colors = new[] { new { slot = 1, id = 0, code = "fff" } } },
+            new
+            {
+                colors = new[]
+                {
+                    new { slot = 1, id = 0, code = "ffffff" },
+                    new { slot = 1, id = 1, code = "000000" },
+                },
+            },
+        ];
+        foreach (var request in invalid)
+        {
+            using var response = await host.RequestAsync(HttpMethod.Put, path, request);
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        }
+        using var unsupported = await host.RequestAsync(HttpMethod.Put,
+            $"/api/devices/{DeviceId}/etherlight-colors", new { colors });
+        Assert.Equal(HttpStatusCode.BadRequest, unsupported.StatusCode);
+        using var legacyWrite = await host.RequestAsync(HttpMethod.Put, path, new { colors },
+            includeCookie: false, legacyKey: IdentityTestHost.LegacyKey);
+        Assert.Equal(HttpStatusCode.Forbidden, legacyWrite.StatusCode);
+
+        using var cleared = await host.RequestAsync(HttpMethod.Put, path, new { colors = Array.Empty<object>() });
+        Assert.Equal(HttpStatusCode.OK, cleared.StatusCode);
+        using var clearedJson = await Json(cleared);
+        Assert.Empty(clearedJson.RootElement.GetProperty("colors").EnumerateArray());
+        using var inherited = await host.RequestAsync(HttpMethod.Put, path, new { colors = (object?)null });
+        Assert.Equal(HttpStatusCode.OK, inherited.StatusCode);
+        using var inheritedJson = await Json(inherited);
+        Assert.Equal(JsonValueKind.Null, inheritedJson.RootElement.GetProperty("colors").ValueKind);
+    }
+
+    [Fact]
     public async Task Authentication_AllowsReadButLegacyKeyCannotWrite()
     {
         await using var host = await CreateHostAsync();
@@ -142,6 +267,13 @@ public sealed class PortProfileEndpointTests
                     SiteId = SiteId,
                     MAC = "245a4c1000a1",
                     Model = "USW-Enterprise-24-PoE",
+                });
+                db.Devices.Add(new Device
+                {
+                    Id = EtherlightDeviceId,
+                    SiteId = SiteId,
+                    MAC = "245a4c1000a2",
+                    Model = "ECSAGG",
                 });
             });
             return host;

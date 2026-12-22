@@ -116,7 +116,11 @@ Edit `src/OpenInform.Core/Config/DeviceModelProfile.cs`:
 4. For an AP, capture each radio's index, PHY and device names, antenna gain,
    IEEE mode, band, and radio-specific lines.
 5. Set `Etherlight`, `Rps`, `Lcm`, `SwitchAclComment`, `Esp32Classic`,
-   `SshIfname`, and `UplinkIfname` only from captured evidence.
+   `SwitchQos`, `SwitchDot1x`, `FastapplyPortVlanInSystemCfg`, `Hostname`,
+   `LcmOrientation`, `SshdComment`, `SshIfname`, and `UplinkIfname` only from
+   captured evidence. When two devices of one model have different etherlight
+   colors, retain the common model profile and save the colors as per-device
+   intent instead of choosing one device's values as the model default.
 6. Update `SystemCfgBuilder` only when the new line set requires it. Preserve
    ordering and mark captured-not-derived behavior instead of guessing.
 

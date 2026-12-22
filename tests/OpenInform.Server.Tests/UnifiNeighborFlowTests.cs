@@ -46,6 +46,40 @@ public class UnifiNeighborFlowTests(UnifiNeighborServerFactory factory) : IClass
     }
 
     [Fact]
+    public async Task Import_SeedsPreservedKey_ArrivalCompletesAdoption()
+    {
+        using var client = factory.CreateClient();
+        const string macHex = "1c6a1b100040";
+        const string macColon = "1c:6a:1b:10:00:40";
+        const string authkey = "00112233445566778899aabbccddee01";
+
+        var import = await client.PostAsJsonAsync($"/api/unifi-neighbor/devices/{macColon}/import", new
+        {
+            authkeyHex = authkey,
+            cfgVersion = "aaaaaaaabbbbbbbb",
+            name = "canary",
+            model = "USM25G8",
+            modelDisplay = "USW-Flex-2.5G-8",
+            ip = "198.51.100.33",
+            firmwareVersion = "2.1.8.971",
+        });
+        Assert.Equal(HttpStatusCode.Accepted, import.StatusCode);
+
+        var response = await client.PostAsync("/inform",
+            InformFixtures.InformContent(InformFixtures.BuildInform(macHex, InformJson("aaaaaaaabbbbbbbb"), authKey: authkey)));
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var push = await InformFixtures.DecryptResponseAsync(response, authkey);
+        Assert.Equal("setparam", push.RootElement.GetProperty("_type").GetString());
+        var pushCfg = push.RootElement.GetProperty("cfgversion").GetString()!;
+
+        var ack = await client.PostAsync("/inform",
+            InformFixtures.InformContent(InformFixtures.BuildInform(macHex, InformJson(pushCfg), authKey: authkey)));
+        Assert.Equal(HttpStatusCode.OK, ack.StatusCode);
+        var device = await client.GetFromJsonAsync<JsonElement>($"/api/devices/{macColon}");
+        Assert.Equal("Adopted", device.GetProperty("state").GetString());
+    }
+
+    [Fact]
     public async Task Move_SeedsKeyImport_AutoRepoints_ArrivalCompletesAdoption()
     {
         using var client = factory.CreateClient();

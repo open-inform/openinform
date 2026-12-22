@@ -209,7 +209,7 @@ public static class SystemCfgBuilder
         lines.Add($"switch.stp.version={(profile.SwitchStp ? "rstp" : "disabled")}");
         lines.Add("switch.stp.priority=32768");
         lines.Add($"switch.stp.status={EnabledDisabled(profile.SwitchStp)}");
-        if (!profile.Esp32Classic)
+        if (!profile.Esp32Classic && profile.SwitchDot1x)
             lines.Add("switch.dot1x.status=disabled");
 
         if (profile.Esp32Classic)
@@ -251,19 +251,10 @@ public static class SystemCfgBuilder
 
         foreach (var port in profile.Ports)
         {
-            var assignments = ctx.PortOverrides.Where(p => p.PortIdx == port.Idx).Take(2).ToList();
-            if (assignments.Count > 1)
-                throw new InvalidOperationException($"Duplicate port override for port {port.Idx}.");
-            var perPort = assignments.SingleOrDefault();
             var legacy = profile.Kind == DeviceModelKind.SwitchLegacy;
-            PortIntent? namedProfile = null;
-            // Pre-profile fastapply rows carry native VLAN intent directly; legacy output requires the named profile.
-            if (legacy && perPort?.Profile is { } profileName
-                && !ctx.PortProfiles.TryGetValue(profileName, out namedProfile))
-                throw new InvalidOperationException($"Unknown port profile '{profileName}' for port {port.Idx}.");
-            if (perPort?.Profile is not null)
-                ctx.PortProfiles.TryGetValue(perPort.Profile, out namedProfile);
-            var intent = PortIntent.Resolve(namedProfile, perPort);
+            var intent = ResolvePortIntent(profile, ctx, port.Idx);
+            if (legacy)
+                ValidateMirrorIntent(profile, ctx, port.Idx, intent);
             if (!legacy && string.Equals(device.ProvisionMode, ProvisionModes.Fastapply, StringComparison.OrdinalIgnoreCase)
                 && RequiresLegacyEmitter(intent))
                 throw new InvalidOperationException(
@@ -278,13 +269,23 @@ public static class SystemCfgBuilder
             }
             lines.Add($"switch.port.{port.Idx}.stp.port_mode={EnabledDisabled(intent.StpPortMode ?? true)}");
             lines.Add($"switch.port.{port.Idx}.keepalive={EnabledDisabled(intent.Keepalive ?? false)}");
-            lines.Add($"switch.port.{port.Idx}.opmode={(intent.Enabled == false ? "disabled" : "switch")}");
+            var opMode = intent.Enabled == false ? "disabled" : intent.OpMode ?? "switch";
+            lines.Add($"switch.port.{port.Idx}.opmode={opMode}");
+            if (profile.FastapplyPortVlanInSystemCfg)
+            {
+                lines.Add($"switch.port.{port.Idx}.vlan.tagged={string.Join(",", intent.TaggedVlanIds ?? [])}");
+                lines.Add($"switch.port.{port.Idx}.vlan.untagged={intent.NativeVlanId ?? 1}");
+                lines.Add($"switch.port.{port.Idx}.vlan.exclude={string.Join(",", intent.ExcludedVlanIds ?? [])}");
+                lines.Add($"switch.port.{port.Idx}.vlan.voice=1");
+            }
+            if (legacy && opMode == "mirror" && intent.MirrorPort is { } mirrorPort)
+                lines.Add($"switch.port.{port.Idx}.mirror_port={mirrorPort}");
             if (legacy)
             {
                 if (port.Poe || intent.PoeMode is not null)
                     lines.Add($"switch.port.{port.Idx}.poe={intent.PoeMode ?? "auto"}");
                 var native = intent.NativeVlanId ?? 1;
-                if (native != 1 && intent.OmitVlanMembership != true)
+                if (native != 1 && intent.OmitVlanMembership != true && opMode != "mirror")
                     lines.Add($"switch.port.{port.Idx}.pvid={native.ToString(CultureInfo.InvariantCulture)}");
             }
             if (legacy && intent.Isolation == true)
@@ -299,7 +300,7 @@ public static class SystemCfgBuilder
             }
             if (!legacy && intent.Isolation == true)
                 lines.Add($"switch.port.{port.Idx}.isolation=enabled");
-            if (legacy)
+            if ((legacy || intent.OmitVlanMembership == false) && opMode != "mirror")
                 EmitLegacyVlanMembership(lines, port.Idx, intent, ctx);
 
             void EmitPhysical()
@@ -321,7 +322,7 @@ public static class SystemCfgBuilder
         }
 
         if (profile.Etherlight)
-            EmitEtherlight(lines, profile);
+            EmitEtherlight(lines, profile, ctx.EtherlightNetworkColors);
         if (profile.Rps)
         {
             lines.Add("# rps");
@@ -374,28 +375,35 @@ public static class SystemCfgBuilder
         }
     }
 
-    private static void EmitEtherlight(List<string> lines, DeviceModelProfile profile)
+    private static void EmitEtherlight(
+        List<string> lines, DeviceModelProfile profile, IReadOnlyList<DeviceEtherlightColor>? deviceColors)
     {
+        if (EtherlightIntent.Validate(deviceColors) is { } error)
+            throw new InvalidOperationException(error);
         lines.Add("# etherlight configuration");
         lines.Add("switch.etherlight.behavior=breath");
         lines.Add("switch.etherlight.brightness=100");
         lines.Add("switch.etherlight.mode=speed");
         lines.Add("switch.etherlight.mode.2.name=network");
-        if (profile.EtherlightNetworkColors is null)
+        IEnumerable<(int Slot, int Id, string Code)> colors;
+        if (deviceColors is not null)
         {
-            lines.Add("switch.etherlight.mode.2.color.1.id=1");
-            lines.Add("switch.etherlight.mode.2.color.1.code=0544ff");
-            lines.Add("switch.etherlight.mode.2.color.2.id=0");
-            lines.Add("switch.etherlight.mode.2.color.2.code=ffffff");
+            colors = deviceColors.OrderBy(color => color.Slot)
+                .Select(color => (color.Slot, color.Id, color.Code.ToLowerInvariant()));
+        }
+        else if (profile.EtherlightNetworkColors is not null)
+        {
+            colors = profile.EtherlightNetworkColors
+                .Select((color, index) => (index + 1, color.Id, color.Code));
         }
         else
         {
-            for (var i = 0; i < profile.EtherlightNetworkColors.Count; i++)
-            {
-                var color = profile.EtherlightNetworkColors[i];
-                lines.Add($"switch.etherlight.mode.2.color.{i + 1}.id={color.Id}");
-                lines.Add($"switch.etherlight.mode.2.color.{i + 1}.code={color.Code}");
-            }
+            colors = [(1, 1, "0544ff"), (2, 0, "ffffff")];
+        }
+        foreach (var color in colors)
+        {
+            lines.Add($"switch.etherlight.mode.2.color.{color.Slot}.id={color.Id}");
+            lines.Add($"switch.etherlight.mode.2.color.{color.Slot}.code={color.Code}");
         }
         lines.Add("switch.etherlight.mode.1.name=speed");
         lines.Add("switch.etherlight.mode.1.color.1.type=100GbE");
@@ -449,6 +457,48 @@ public static class SystemCfgBuilder
 
     private static string EnabledDisabled(bool value) => value ? "enabled" : "disabled";
 
+    private static PortIntent ResolvePortIntent(
+        DeviceModelProfile profile, ProvisionContext ctx, int portIdx)
+    {
+        var assignments = ctx.PortOverrides.Where(p => p.PortIdx == portIdx).Take(2).ToList();
+        if (assignments.Count > 1)
+            throw new InvalidOperationException($"Duplicate port override for port {portIdx}.");
+        var perPort = assignments.SingleOrDefault();
+        PortIntent? namedProfile = null;
+        // Pre-profile fastapply rows carry native VLAN intent directly; legacy output requires the named profile.
+        if (profile.Kind == DeviceModelKind.SwitchLegacy && perPort?.Profile is { } profileName
+            && !ctx.PortProfiles.TryGetValue(profileName, out namedProfile))
+            throw new InvalidOperationException($"Unknown port profile '{profileName}' for port {portIdx}.");
+        if (perPort?.Profile is not null)
+            ctx.PortProfiles.TryGetValue(perPort.Profile, out namedProfile);
+        return PortIntent.Resolve(namedProfile, perPort);
+    }
+
+    private static void ValidateMirrorIntent(
+        DeviceModelProfile profile, ProvisionContext ctx, int portIdx, PortIntent intent)
+    {
+        var opMode = intent.OpMode ?? "switch";
+        if (opMode is not ("switch" or "mirror"))
+            throw new InvalidOperationException($"Port {portIdx} has unsupported operation mode '{opMode}'.");
+        if (opMode != "mirror")
+        {
+            if (intent.MirrorPort is not null)
+                throw new InvalidOperationException($"Port {portIdx} has a mirror target but is not a mirror source.");
+            return;
+        }
+        if (intent.Enabled == false)
+            throw new InvalidOperationException($"Mirror source port {portIdx} cannot be disabled.");
+        if ((intent.NativeVlanId ?? 1) != 1 || intent.TaggedVlanIds is { Count: > 0 }
+            || intent.ExcludedVlanIds is { Count: > 0 })
+            throw new InvalidOperationException($"Mirror source port {portIdx} cannot carry VLAN membership.");
+        if (intent.MirrorPort is not { } target || target == portIdx
+            || profile.Ports.All(port => port.Idx != target))
+            throw new InvalidOperationException($"Mirror source port {portIdx} requires a distinct valid destination port.");
+        var targetIntent = ResolvePortIntent(profile, ctx, target);
+        if (targetIntent.OpMode == "mirror" || targetIntent.Enabled == false)
+            throw new InvalidOperationException($"Mirror destination port {target} must be an enabled switch port.");
+    }
+
     private static bool RequiresLegacyEmitter(PortIntent port) =>
         port.TaggedVlanIds is { Count: > 0 }
         || port.ExcludedVlanIds is { Count: > 0 }
@@ -463,7 +513,9 @@ public static class SystemCfgBuilder
         || port.StpPortMode is not null
         || port.LldpMedEnabled is not null
         || port.LldpMedTopologyNotify is not null
-        || port.PortSecurity is not null;
+        || port.PortSecurity is not null
+        || (port.OpMode is not null && port.OpMode != "switch")
+        || port.MirrorPort is not null;
 
     // ------------------------------------------------------------------
     // Access point skeleton (U7-Pro-XG capture)

@@ -37,6 +37,8 @@ public record PortIntent
     public bool? LldpMedEnabled { get; init; }
     public bool? LldpMedTopologyNotify { get; init; }
     public bool? PortSecurity { get; init; }
+    public string? OpMode { get; init; }
+    public int? MirrorPort { get; init; }
 
     public static PortIntent Resolve(PortIntent? profile, PortIntent? overrides) => new()
     {
@@ -55,11 +57,35 @@ public record PortIntent
         LldpMedEnabled = overrides?.LldpMedEnabled ?? profile?.LldpMedEnabled,
         LldpMedTopologyNotify = overrides?.LldpMedTopologyNotify ?? profile?.LldpMedTopologyNotify,
         PortSecurity = overrides?.PortSecurity ?? profile?.PortSecurity,
+        OpMode = overrides?.OpMode ?? profile?.OpMode,
+        MirrorPort = overrides?.MirrorPort ?? profile?.MirrorPort,
     };
 }
 
 /// <summary>A per-port assignment from <see cref="Device.PortOverridesJson"/>.</summary>
 public sealed record DevicePortOverride(int PortIdx, string? Profile) : PortIntent;
+
+public sealed record DeviceEtherlightColor(int Slot, int Id, string Code);
+
+public static class EtherlightIntent
+{
+    public static string? Validate(IReadOnlyList<DeviceEtherlightColor>? colors)
+    {
+        if (colors is null) return null;
+        if (colors.Select(color => color.Slot).Distinct().Count() != colors.Count)
+            return "Each etherlight color slot may appear at most once.";
+        foreach (var color in colors)
+        {
+            if (color.Slot is < 1 or > 5)
+                return "Etherlight color slots must be between 1 and 5.";
+            if (color.Id is < 0 or > 4)
+                return "Etherlight network IDs must be between 0 and 4.";
+            if (color.Code is null || color.Code.Length != 6 || !color.Code.All(Uri.IsHexDigit))
+                return "Etherlight colors must be six hexadecimal RGB characters.";
+        }
+        return null;
+    }
+}
 
 /// <summary>
 /// A site admin user as pushed into the system_cfg "# users" section.
@@ -135,6 +161,9 @@ public sealed record ProvisionContext
 
     /// <summary>Port assignments and per-device overrides.</summary>
     public IReadOnlyList<DevicePortOverride> PortOverrides { get; init; } = [];
+
+    /// <summary>Per-device network colors; null inherits the model defaults.</summary>
+    public IReadOnlyList<DeviceEtherlightColor>? EtherlightNetworkColors { get; init; }
 
     // --- telemetry endpoints (syslog/netconsole sections) ---
     public string? SyslogIp { get; init; }

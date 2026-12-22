@@ -53,16 +53,24 @@ public sealed class BrowserStaticAssetTests
     {
         var html = ReadRepositoryFile("src/OpenInform.Server/wwwroot/port-intent.html");
         var script = ReadRepositoryFile("src/OpenInform.Server/wwwroot/port-intent.js");
+        var css = ReadRepositoryFile("src/OpenInform.Server/wwwroot/style.css");
 
         Assert.False(Regex.IsMatch(html, @"\son[a-z]+\s*=", RegexOptions.IgnoreCase));
         Assert.Contains("<script src=\"port-intent.js\"></script>", html);
         Assert.Contains("aria-live=\"polite\"", html);
-        Assert.Contains("@media (prefers-color-scheme: dark)", html);
+        Assert.Contains("@media (prefers-color-scheme: dark)", css);
         Assert.Contains("document.createElement(\"label\")", script);
         Assert.Contains("label.htmlFor", script);
         Assert.Contains("credentials: \"same-origin\"", script);
         Assert.Contains("/api/port-sites", script);
         Assert.Contains("Inherit / model default", script);
+        Assert.Contains("/etherlight-colors", script);
+        Assert.DoesNotContain("<style>", html);
+        Assert.Contains("rel=\"stylesheet\" href=\"style.css\"", html);
+        Assert.Contains("Custom per-device colors", html);
+        Assert.Contains("No network-color entries", html);
+        Assert.Contains("createEtherlightEditor", script);
+        Assert.Contains("field.type === \"poe\" || field.type === \"opmode\"", script);
         Assert.Contains("Queue provisioning separately", script);
         Assert.DoesNotContain("innerHTML", script);
         Assert.DoesNotContain("insertAdjacentHTML", script);

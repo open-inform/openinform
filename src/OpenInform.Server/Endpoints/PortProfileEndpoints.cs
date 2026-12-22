@@ -106,17 +106,56 @@ public static class PortProfileEndpoints
             if (invalidPort != 0) return Results.BadRequest(new { error = $"Port {invalidPort} does not exist on {model.Model}." });
             var site = await db.Sites.Include(s => s.Networks).FirstOrDefaultAsync(s => s.Id == siteId, ct);
             if (site is null) return Results.NotFound();
-            var profileNames = await db.PortProfiles.Where(p => p.SiteId == siteId).Select(p => p.Name).ToListAsync(ct);
+            var profiles = await db.PortProfiles.Where(p => p.SiteId == siteId).ToListAsync(ct);
+            var profileIntents = profiles.ToDictionary(
+                p => p.Name, PortIntentMapper.ToIntent, StringComparer.OrdinalIgnoreCase);
+            var siteVlans = SiteVlans(site);
+            var resolved = new Dictionary<int, PortIntent>();
             foreach (var port in overrides)
             {
-                if (port.Profile is not null && !profileNames.Contains(port.Profile, StringComparer.OrdinalIgnoreCase))
+                PortIntent? namedProfile = null;
+                if (port.Profile is not null && !profileIntents.TryGetValue(port.Profile, out namedProfile))
                     return Results.BadRequest(new { error = $"Unknown profile '{port.Profile}' for port {port.PortIdx}." });
-                var error = ValidateIntent(port, SiteVlans(site));
+                var effective = PortIntent.Resolve(namedProfile, port);
+                var error = ValidateIntent(effective, siteVlans);
                 if (error is not null) return Results.BadRequest(new { error = $"Port {port.PortIdx}: {error}" });
+                resolved.Add(port.PortIdx, effective);
+            }
+            foreach (var (portIdx, intent) in resolved.Where(p => p.Value.OpMode == "mirror"))
+            {
+                var target = intent.MirrorPort!.Value;
+                if (target == portIdx || model.Ports.All(p => p.Idx != target))
+                    return Results.BadRequest(new { error = $"Port {portIdx}: mirror destination must be a distinct model port." });
+                if (resolved.TryGetValue(target, out var targetIntent)
+                    && (targetIntent.OpMode == "mirror" || targetIntent.Enabled == false))
+                    return Results.BadRequest(new { error = $"Port {portIdx}: mirror destination must be an enabled switch port." });
             }
             device.PortOverridesJson = PortIntentMapper.SerializeOverrides(overrides);
             await db.SaveChangesAsync(ct);
             return Results.Ok(overrides);
+        }).RequireAuthorization(ControllerIdentityPolicies.SecurityAdmin);
+
+        app.MapGet("/api/devices/{id:int}/etherlight-colors", async (
+            int id, OpenInformDbContext db, CancellationToken ct) =>
+        {
+            var device = await db.Devices.AsNoTracking().FirstOrDefaultAsync(d => d.Id == id, ct);
+            if (device is null) return Results.NotFound();
+            return Results.Ok(new { Colors = DeviceIntentMapper.ParseEtherlightColors(device.EtherlightNetworkColorsJson) });
+        }).RequireAuthorization(ControllerIdentityPolicies.Viewer);
+
+        app.MapPut("/api/devices/{id:int}/etherlight-colors", async (
+            int id, EtherlightColorsRequest? request, OpenInformDbContext db, CancellationToken ct) =>
+        {
+            if (request is null) return Results.BadRequest(new { error = "An etherlight color request is required." });
+            var device = await db.Devices.FirstOrDefaultAsync(d => d.Id == id, ct);
+            if (device is null) return Results.NotFound();
+            if (request.Colors is not null && DeviceModelProfile.ForModel(device.Model)?.Etherlight != true)
+                return Results.BadRequest(new { error = $"No etherlight support is registered for {device.Model}." });
+            if (EtherlightIntent.Validate(request.Colors) is { } error)
+                return Results.BadRequest(new { error });
+            device.EtherlightNetworkColorsJson = DeviceIntentMapper.SerializeEtherlightColors(request.Colors);
+            await db.SaveChangesAsync(ct);
+            return Results.Ok(new { Colors = DeviceIntentMapper.ParseEtherlightColors(device.EtherlightNetworkColorsJson) });
         }).RequireAuthorization(ControllerIdentityPolicies.SecurityAdmin);
     }
 
@@ -146,6 +185,21 @@ public static class PortProfileEndpoints
             return "A fixed port speed cannot be combined with autonegotiation.";
         if (intent.PoeMode is not null && intent.PoeMode is not ("auto" or "off"))
             return "PoE mode must be 'auto' or 'off'.";
+        if (intent.OpMode is not null && intent.OpMode is not ("switch" or "mirror"))
+            return "Operation mode must be 'switch' or 'mirror'.";
+        if (intent.OpMode == "mirror")
+        {
+            if (intent.Enabled == false)
+                return "A mirror source cannot be disabled.";
+            if (intent.MirrorPort is null or <= 0)
+                return "A mirror source requires a destination port.";
+            if (native > 1 || tagged.Count > 0 || excluded.Count > 0)
+                return "A mirror source cannot carry VLAN membership.";
+        }
+        else if (intent.MirrorPort is not null)
+        {
+            return "A mirror destination requires operation mode 'mirror'.";
+        }
         return null;
     }
 
@@ -158,4 +212,5 @@ public static class PortProfileEndpoints
     };
 
     public sealed record PortProfileRequest(string? Name, PortIntent? Intent);
+    public sealed record EtherlightColorsRequest(List<DeviceEtherlightColor>? Colors);
 }

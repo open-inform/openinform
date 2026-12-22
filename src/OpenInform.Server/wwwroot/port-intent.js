@@ -15,6 +15,8 @@ const intentFields = [
   { key: "lldpMedEnabled", label: "LLDP-MED", type: "boolean" },
   { key: "lldpMedTopologyNotify", label: "LLDP-MED topology notification", type: "boolean" },
   { key: "portSecurity", label: "Port security", type: "boolean" },
+  { key: "opMode", label: "Operation mode", type: "opmode" },
+  { key: "mirrorPort", label: "Mirror destination port", type: "number" },
   { key: "omitVlanMembership", label: "Omit VLAN membership", type: "boolean" },
 ];
 
@@ -25,8 +27,10 @@ const deviceSelect = document.getElementById("device-select");
 const overrideProfile = document.getElementById("override-profile");
 const portIndex = document.getElementById("port-index");
 const overridesView = document.getElementById("overrides-view");
+const etherlightMode = document.getElementById("etherlight-mode");
 let profiles = [];
 let overrides = [];
+let etherlightColors = null;
 
 function status(message, error = false) {
   const node = document.getElementById("status");
@@ -72,7 +76,9 @@ function createEditor(containerId, prefix) {
         ["", "Inherit / model default"],
         ...(field.type === "poe"
           ? [["auto", "Auto"], ["off", "Off"]]
-          : [["true", "Enabled"], ["false", "Disabled"]]),
+          : field.type === "opmode"
+            ? [["switch", "Switch"], ["mirror", "Mirror source"]]
+            : [["true", "Enabled"], ["false", "Disabled"]]),
       ]) {
         const option = document.createElement("option");
         option.value = value;
@@ -87,6 +93,73 @@ function createEditor(containerId, prefix) {
   }
 }
 
+const etherlightDefaults = ["5eff14", "ffffff", "ff007c", "0544ff", "ff6305"];
+
+function createEtherlightEditor() {
+  const container = document.getElementById("etherlight-editor");
+  for (let slot = 1; slot <= 5; slot++) {
+    const idLabel = document.createElement("label");
+    idLabel.htmlFor = `etherlight-slot-${slot}-id`;
+    idLabel.textContent = `Slot ${slot} network ID`;
+    const idInput = document.createElement("select");
+    idInput.id = idLabel.htmlFor;
+    for (let id = 0; id <= 4; id++) idInput.append(new Option(`Network ${id}`, String(id)));
+    idLabel.append(idInput);
+    container.append(idLabel);
+
+    const codeLabel = document.createElement("label");
+    codeLabel.htmlFor = `etherlight-slot-${slot}-code`;
+    codeLabel.textContent = `Slot ${slot} RGB color`;
+    const codeInput = document.createElement("input");
+    codeInput.id = codeLabel.htmlFor;
+    codeInput.type = "text";
+    codeInput.maxLength = 6;
+    codeInput.pattern = "[0-9A-Fa-f]{6}";
+    codeLabel.append(codeInput);
+    container.append(codeLabel);
+  }
+}
+
+function updateEtherlightEditorState() {
+  const disabled = etherlightMode.value !== "custom";
+  for (let slot = 1; slot <= 5; slot++) {
+    document.getElementById(`etherlight-slot-${slot}-id`).disabled = disabled;
+    document.getElementById(`etherlight-slot-${slot}-code`).disabled = disabled;
+  }
+}
+
+function fillEtherlight(colors) {
+  etherlightMode.value = colors === null ? "" : colors.length === 0 ? "empty" : "custom";
+  for (let slot = 1; slot <= 5; slot++) {
+    const color = colors?.find(item => item.slot === slot);
+    document.getElementById(`etherlight-slot-${slot}-id`).value = String(color?.id ?? 0);
+    document.getElementById(`etherlight-slot-${slot}-code`).value = color?.code ?? etherlightDefaults[slot - 1];
+  }
+  updateEtherlightEditorState();
+}
+
+function readEtherlight() {
+  if (etherlightMode.value === "") return null;
+  if (etherlightMode.value === "empty") return [];
+  return Array.from({ length: 5 }, (_, index) => ({
+    slot: index + 1,
+    id: Number(document.getElementById(`etherlight-slot-${index + 1}-id`).value),
+    code: document.getElementById(`etherlight-slot-${index + 1}-code`).value.trim(),
+  }));
+}
+
+async function loadEtherlight() {
+  const result = deviceSelect.value
+    ? await api(`/api/devices/${encodeURIComponent(deviceSelect.value)}/etherlight-colors`)
+    : { colors: null };
+  etherlightColors = result.colors;
+  fillEtherlight(etherlightColors);
+}
+
+async function loadDeviceIntent() {
+  await Promise.all([loadOverrides(), loadEtherlight()]);
+}
+
 function readEditor(prefix, profileDefault) {
   const intent = {};
   for (const field of intentFields) {
@@ -97,7 +170,7 @@ function readEditor(prefix, profileDefault) {
         : null;
     } else if (field.type === "number") {
       intent[field.key] = value ? Number(value) : null;
-    } else if (field.type === "poe") {
+    } else if (field.type === "poe" || field.type === "opmode") {
       intent[field.key] = value || null;
     } else {
       intent[field.key] = value === "" ? null : value === "true";
@@ -155,10 +228,12 @@ async function loadSite() {
   const siteId = siteSelect.value;
   profiles = [];
   overrides = [];
+  etherlightColors = null;
   if (!siteId) {
     fillProfileOptions();
     deviceSelect.replaceChildren();
     overridesView.textContent = "[]";
+    fillEtherlight(null);
     return;
   }
   const [profileResult, devices] = await Promise.all([
@@ -171,7 +246,7 @@ async function loadSite() {
   for (const device of devices.filter(item => item.siteId === Number(siteId))) {
     deviceSelect.append(new Option(`${device.name || device.mac} (${device.model})`, String(device.id)));
   }
-  await loadOverrides();
+  await loadDeviceIntent();
 }
 
 async function run(action) {
@@ -185,12 +260,15 @@ async function run(action) {
 
 createEditor("profile-editor", "profile");
 createEditor("override-editor", "override");
+createEtherlightEditor();
 fillEditor("profile", { nativeVlanId: 1 });
 fillEditor("override");
+fillEtherlight(null);
 siteSelect.addEventListener("change", () => run(async () => { await loadSite(); status("Site loaded."); }));
 profileSelect.addEventListener("change", fillProfile);
-deviceSelect.addEventListener("change", () => run(loadOverrides));
+deviceSelect.addEventListener("change", () => run(loadDeviceIntent));
 portIndex.addEventListener("change", fillOverride);
+etherlightMode.addEventListener("change", updateEtherlightEditorState);
 
 document.getElementById("save-profile").addEventListener("click", () => run(async () => {
   const siteId = Number(siteSelect.value);
@@ -241,6 +319,16 @@ document.getElementById("delete-override").addEventListener("click", () => run(a
   overridesView.textContent = JSON.stringify(overrides, null, 2);
   fillOverride();
   status("Port override removed. Queue provisioning separately.");
+}));
+
+document.getElementById("save-etherlight").addEventListener("click", () => run(async () => {
+  if (!deviceSelect.value) throw new Error("Select a device first.");
+  const result = await api(
+    `/api/devices/${encodeURIComponent(deviceSelect.value)}/etherlight-colors`,
+    jsonOptions({ colors: readEtherlight() }, "PUT"));
+  etherlightColors = result.colors;
+  fillEtherlight(etherlightColors);
+  status("Etherlight colors saved. Queue provisioning separately.");
 }));
 
 run(async () => {

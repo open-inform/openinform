@@ -127,6 +127,9 @@ namespace OpenInform.Data.Migrations.MySql
                         .HasMaxLength(16)
                         .HasColumnType("varchar(16)");
 
+                    b.Property<string>("EtherlightNetworkColorsJson")
+                        .HasColumnType("longtext");
+
                     b.Property<string>("FirmwareVersion")
                         .HasMaxLength(64)
                         .HasColumnType("varchar(64)");
@@ -180,6 +183,9 @@ namespace OpenInform.Data.Migrations.MySql
 
                     b.Property<DateTime?>("ReleasePendingAt")
                         .HasColumnType("datetime(6)");
+
+                    b.Property<bool>("ReleasePreserveAuthkey")
+                        .HasColumnType("tinyint(1)");
 
                     b.Property<int>("SiteId")
                         .HasColumnType("int");
@@ -371,6 +377,9 @@ namespace OpenInform.Data.Migrations.MySql
                     b.Property<bool?>("LldpMedTopologyNotify")
                         .HasColumnType("tinyint(1)");
 
+                    b.Property<int?>("MirrorPort")
+                        .HasColumnType("int");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(128)
@@ -381,6 +390,9 @@ namespace OpenInform.Data.Migrations.MySql
 
                     b.Property<bool?>("OmitVlanMembership")
                         .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("OpMode")
+                        .HasColumnType("longtext");
 
                     b.Property<string>("PoeMode")
                         .HasMaxLength(16)

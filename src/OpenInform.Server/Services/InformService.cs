@@ -90,9 +90,9 @@ public sealed class InformService(
             logger.LogInformation("dev[{Mac}] first inform, pending device record created", mac);
         }
 
-        // A device released back to the wild confirms by re-informing with
-        // the factory key: drop its record, it is no longer ours.
-        if (usedDefaultKey && device.ReleasePendingAt is not null)
+        // Only a factory-key release removes the record on re-inform;
+        // a key-preserving migration keeps its recovery state.
+        if (usedDefaultKey && device.ReleasePendingAt is not null && !device.ReleasePreserveAuthkey)
         {
             db.Devices.Remove(device);
             await db.SaveChangesAsync(ct);
@@ -190,21 +190,23 @@ public sealed class InformService(
             }
         }
 
-        // A release in flight preempts routine decisions: the setparam
-        // restores the factory authkey and the default inform URL; the
-        // device then re-informs with the factory key and is deleted above.
+        // Repointing preempts routine decisions; migration preserves the
+        // current key, while release restores the factory key.
         if (device.ReleasePendingAt is not null && decision is not InformDecision.Reject)
         {
             var releaseCfgVersion = CfgVersion.Generate();
             var releaseMgmtCfg = new MgmtCfg
             {
                 CfgVersion = releaseCfgVersion,
-                AuthKey = InformCrypto.DefaultAuthKey,
+                AuthKey = device.ReleasePreserveAuthkey ? null : InformCrypto.DefaultAuthKey,
                 InformUrl = device.ReleaseInformUrl ?? "http://unifi:8080/inform",
                 StunUrl = "stun://unifi:3478",
             }.Build();
             decision = new InformDecision.SetParam(releaseCfgVersion, releaseMgmtCfg);
-            logger.LogInformation("dev[{Mac}] releasing - setparam restores factory authkey", mac);
+            if (device.ReleasePreserveAuthkey)
+                logger.LogInformation("dev[{Mac}] migrating to {InformUrl} - setparam preserves authkey", mac, device.ReleaseInformUrl);
+            else
+                logger.LogInformation("dev[{Mac}] releasing - setparam restores factory authkey", mac);
         }
 
         if (decision is InformDecision.Reject reject)

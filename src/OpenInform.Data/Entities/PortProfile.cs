@@ -25,4 +25,6 @@ public class PortProfile
     public bool? LldpMedEnabled { get; set; }
     public bool? LldpMedTopologyNotify { get; set; }
     public bool? PortSecurity { get; set; }
+    public string? OpMode { get; set; }
+    public int? MirrorPort { get; set; }
 }

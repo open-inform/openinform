@@ -33,6 +33,9 @@ public class Device
     // setparam carries instead of the factory default.
     public string? ReleaseInformUrl { get; set; }
 
+    // A migration changes only the inform URL; the current device key is preserved.
+    public bool ReleasePreserveAuthkey { get; set; }
+
     // Raw JSON body of the most recent inform, for debugging and capture fixtures.
     public string? LastInformJson { get; set; }
 
@@ -45,6 +48,9 @@ public class Device
 
     // Per-port VLAN, physical-port, and optional named-profile overrides.
     public string? PortOverridesJson { get; set; }
+
+    // Null inherits model colors; an empty list disables network-color entries.
+    public string? EtherlightNetworkColorsJson { get; set; }
 
     // Provision drift tracking (docs/protocol/06-config-push.md):
     // ProvisionPending = a push is queued (adopt / admin re-push);

@@ -116,6 +116,9 @@ namespace OpenInform.Data.Migrations.Sqlite
                         .HasMaxLength(16)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("EtherlightNetworkColorsJson")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("FirmwareVersion")
                         .HasMaxLength(64)
                         .HasColumnType("TEXT");
@@ -169,6 +172,9 @@ namespace OpenInform.Data.Migrations.Sqlite
 
                     b.Property<DateTime?>("ReleasePendingAt")
                         .HasColumnType("TEXT");
+
+                    b.Property<bool>("ReleasePreserveAuthkey")
+                        .HasColumnType("INTEGER");
 
                     b.Property<int>("SiteId")
                         .HasColumnType("INTEGER");
@@ -352,6 +358,9 @@ namespace OpenInform.Data.Migrations.Sqlite
                     b.Property<bool?>("LldpMedTopologyNotify")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int?>("MirrorPort")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(128)
@@ -362,6 +371,9 @@ namespace OpenInform.Data.Migrations.Sqlite
 
                     b.Property<bool?>("OmitVlanMembership")
                         .HasColumnType("INTEGER");
+
+                    b.Property<string>("OpMode")
+                        .HasColumnType("TEXT");
 
                     b.Property<string>("PoeMode")
                         .HasMaxLength(16)

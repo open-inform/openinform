@@ -11,6 +11,7 @@ namespace OpenInform.Server.Endpoints;
 /// <summary>Thin JSON view over a Device row for the future admin UI.</summary>
 public sealed record DeviceSummary(
     int Id,
+    int SiteId,
     string Mac,
     string? Name,
     string? Model,
@@ -37,6 +38,8 @@ public static class AdminEndpoints
         group.MapPut("/{mac}/name", RenameDeviceAsync)
             .RequireAuthorization(ControllerIdentityPolicies.Operator);
         group.MapPost("/{mac}/release", ReleaseDeviceAsync)
+            .RequireAuthorization(ControllerIdentityPolicies.Operator);
+        group.MapPost("/{mac}/migrate", MigrateDeviceAsync)
             .RequireAuthorization(ControllerIdentityPolicies.Operator);
         group.MapDelete("/{mac}", RemoveDeviceAsync)
             .RequireAuthorization(ControllerIdentityPolicies.Operator);
@@ -149,11 +152,20 @@ public static class AdminEndpoints
         return Results.Ok(new { enabled = body.Enabled });
     }
 
-    private static async Task<IResult> ReleaseDeviceAsync(
-        string mac,
-        ReleaseRequest? body,
-        OpenInformDbContext db,
-        CancellationToken ct)
+    private static Task<IResult> ReleaseDeviceAsync(
+        string mac, ReleaseRequest? body, OpenInformDbContext db, CancellationToken ct) =>
+        RepointDeviceAsync(mac, body?.InformUrl, preserveAuthkey: false, db, ct);
+
+    private static Task<IResult> MigrateDeviceAsync(
+        string mac, MigrationRequest? body, OpenInformDbContext db, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(body?.InformUrl))
+            return Task.FromResult(Results.BadRequest(new { error = "informUrl is required" }));
+        return RepointDeviceAsync(mac, body.InformUrl, preserveAuthkey: true, db, ct);
+    }
+
+    private static async Task<IResult> RepointDeviceAsync(
+        string mac, string? informUrl, bool preserveAuthkey, OpenInformDbContext db, CancellationToken ct)
     {
         if (!MacAddress.TryNormalize(mac, out var normalized))
             return Results.BadRequest(new { error = "Invalid MAC address" });
@@ -164,22 +176,26 @@ public static class AdminEndpoints
         if (device.AdoptedAt is null)
             return Results.Conflict(new { error = "Device is not adopted" });
         if (!IsOnline(device))
-            return Results.Conflict(new { error = "Device is offline; use remove (DELETE) instead" });
-        if (body?.InformUrl is { } target
+            return Results.Conflict(new { error = "Device is offline; repointing requires one more inform" });
+        if (informUrl is { } target
             && (!Uri.TryCreate(target, UriKind.Absolute, out var uri) || uri.Scheme != "http"))
             return Results.BadRequest(new { error = "informUrl must be an absolute http:// URL" });
 
-        // Graceful release: the next inform gets a setparam restoring the
-        // factory authkey and the target (or factory default) inform URL;
-        // when the device re-informs with the factory key its record is
-        // deleted (see InformService).
         device.ReleasePendingAt = DateTime.UtcNow;
-        device.ReleaseInformUrl = body?.InformUrl;
+        device.ReleaseInformUrl = informUrl;
+        device.ReleasePreserveAuthkey = preserveAuthkey;
         await db.SaveChangesAsync(ct);
-        return Results.Accepted(value: new { mac = normalized, releasing = true, targetInformUrl = device.ReleaseInformUrl });
+        return Results.Accepted(value: new
+        {
+            mac = normalized,
+            releasing = !preserveAuthkey,
+            migrating = preserveAuthkey,
+            targetInformUrl = device.ReleaseInformUrl,
+        });
     }
 
     public sealed record ReleaseRequest(string? InformUrl);
+    public sealed record MigrationRequest(string? InformUrl);
 
     private static async Task<IResult> RemoveDeviceAsync(
         string mac,
@@ -306,6 +322,7 @@ public static class AdminEndpoints
 
     private static DeviceSummary ToSummary(Device d) => new(
         d.Id,
+        d.SiteId,
         d.MAC,
         d.Name,
         d.Model,

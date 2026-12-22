@@ -137,6 +137,42 @@ public class AutoadoptReleaseFlowTests(OpenInformServerFactory factory) : IClass
     }
 
     [Fact]
+    public async Task Migrate_OnlineDevice_PreservesAuthkeyAndSetsTarget()
+    {
+        using var client = factory.CreateClient();
+        var authKey = await AdoptAndSyncAsync(client, "245a4c100086", "24:5a:4c:10:00:86");
+        const string target = "http://127.0.0.1:8080/inform";
+
+        var migrate = await client.PostAsJsonAsync("/api/devices/24:5a:4c:10:00:86/migrate", new { informUrl = target });
+        Assert.Equal(HttpStatusCode.Accepted, migrate.StatusCode);
+
+        using var setparam = await PostInformAsync(client, "245a4c100086", authKey, InformJson("eeeeeeeeeeeeeeee"));
+        Assert.Equal("setparam", setparam.RootElement.GetProperty("_type").GetString());
+        var mgmtCfg = InformFixtures.ParseMgmtCfg(setparam.RootElement.GetProperty("mgmt_cfg").GetString()!);
+        Assert.Equal(target, mgmtCfg["inform_url"]);
+        Assert.False(mgmtCfg.ContainsKey("authkey"));
+
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<OpenInformDbContext>();
+        var device = await db.Devices.SingleAsync(d => d.MAC == "245a4c100086");
+        Assert.Equal(authKey, device.AuthkeyHex);
+        Assert.True(device.ReleasePreserveAuthkey);
+        Assert.Equal(target, device.ReleaseInformUrl);
+    }
+
+    [Fact]
+    public async Task Migrate_RequiresAbsoluteHttpTarget()
+    {
+        using var client = factory.CreateClient();
+        await AdoptAndSyncAsync(client, "245a4c100087", "24:5a:4c:10:00:87");
+
+        var missing = await client.PostAsJsonAsync("/api/devices/24:5a:4c:10:00:87/migrate", new { });
+        Assert.Equal(HttpStatusCode.BadRequest, missing.StatusCode);
+        var https = await client.PostAsJsonAsync("/api/devices/24:5a:4c:10:00:87/migrate", new { informUrl = "https://example.invalid/inform" });
+        Assert.Equal(HttpStatusCode.BadRequest, https.StatusCode);
+    }
+
+    [Fact]
     public async Task Release_OfflineDevice_Conflict()
     {
         using var client = factory.CreateClient();

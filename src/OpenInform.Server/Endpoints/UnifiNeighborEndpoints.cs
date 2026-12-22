@@ -27,6 +27,8 @@ public static class UnifiNeighborEndpoints
         group.MapGet("/devices", ListDevicesAsync);
         group.MapPost("/devices/{mac}/move", MoveDeviceAsync)
             .RequireAuthorization(ControllerIdentityPolicies.Operator);
+        group.MapPost("/devices/{mac}/import", ImportDeviceAsync)
+            .RequireAuthorization(ControllerIdentityPolicies.Operator);
     }
 
     /// <summary>Enabled state plus the neighbor inform URL ("move to UniFi" target), for the GUI.</summary>
@@ -117,20 +119,7 @@ public static class UnifiNeighborEndpoints
         // no Adopt click and no adoption setparam are needed after the
         // repoint. CfgVersion is seeded from the UniFi side so the arrival
         // inform matches and no spurious resync setparam fires.
-        var site = await DefaultSite.GetOrCreateAsync(db, ct);
-        db.Devices.Add(new Device
-        {
-            MAC = normalized,
-            Site = site,
-            State = DeviceState.Pending,
-            AuthkeyHex = theirs.AuthkeyHex,
-            CfgVersion = theirs.CfgVersion,
-            Model = theirs.Model,
-            ModelDisplay = theirs.ModelDisplay,
-            FirmwareVersion = theirs.FirmwareVersion,
-            IpAddress = theirs.Ip,
-            Name = theirs.Name,
-        });
+        await SeedPendingDeviceAsync(db, normalized, theirs, existing: null, ct);
         await db.SaveChangesAsync(ct);
         logger.LogInformation("dev[{Mac}] move-in seeded from UniFi neighbor (key-import)", normalized);
 
@@ -180,6 +169,69 @@ public static class UnifiNeighborEndpoints
                   $"set host {host ?? "<this-controller>"} and port {port}. The device will inform this controller " +
                   $"and be adopted automatically; its UniFi record can then be forgotten there.",
         });
+    }
+
+    public sealed record ImportRequest(
+        string AuthkeyHex, string? CfgVersion, string? Name, string? Model,
+        string? ModelDisplay, string? Ip, string? FirmwareVersion);
+
+    private static async Task<IResult> ImportDeviceAsync(
+        string mac, ImportRequest? request, OpenInformDbContext db,
+        ILoggerFactory loggerFactory, CancellationToken ct)
+    {
+        if (!MacAddress.TryNormalize(mac, out var normalized))
+            return Results.BadRequest(new { error = "Invalid MAC address" });
+        if (request is null)
+            return Results.BadRequest(new { error = "Import data is required" });
+        try
+        {
+            if (request.AuthkeyHex.Length != 32) throw new FormatException();
+            Convert.FromHexString(request.AuthkeyHex);
+        }
+        catch (FormatException)
+        {
+            return Results.BadRequest(new { error = "authkeyHex must be 32 hexadecimal characters" });
+        }
+
+        var existing = await db.Devices.SingleOrDefaultAsync(d => d.MAC == normalized, ct);
+        if (existing is not null &&
+            (existing.ReleasePendingAt is null || !existing.ReleasePreserveAuthkey
+             || !string.Equals(existing.AuthkeyHex, request.AuthkeyHex, StringComparison.OrdinalIgnoreCase)))
+            return Results.Conflict(new { error = "Device is already known to this controller" });
+
+        var theirs = new UnifiNeighborDevice(
+            normalized, request.Name, request.Model, request.ModelDisplay,
+            request.Ip, request.FirmwareVersion, Adopted: true, LastSeen: null,
+            InformUrl: null, request.CfgVersion, request.AuthkeyHex);
+        await SeedPendingDeviceAsync(db, normalized, theirs, existing, ct);
+        await db.SaveChangesAsync(ct);
+        loggerFactory.CreateLogger("OpenInform.UnifiNeighbor")
+            .LogInformation("dev[{Mac}] migration import seeded with preserved key", normalized);
+        return Results.Accepted(value: new { mac = normalized, state = nameof(DeviceState.Pending) });
+    }
+
+    private static async Task SeedPendingDeviceAsync(
+        OpenInformDbContext db, string normalized, UnifiNeighborDevice theirs,
+        Device? existing, CancellationToken ct)
+    {
+        var device = existing ?? new Device { MAC = normalized };
+        device.Site = await DefaultSite.GetOrCreateAsync(db, ct);
+        device.State = DeviceState.Pending;
+        device.AdoptedAt = null;
+        device.AuthkeyHex = theirs.AuthkeyHex;
+        device.CfgVersion = theirs.CfgVersion;
+        device.Model = theirs.Model;
+        device.ModelDisplay = theirs.ModelDisplay;
+        device.FirmwareVersion = theirs.FirmwareVersion;
+        device.IpAddress = theirs.Ip;
+        device.Name = theirs.Name;
+        device.ReleasePendingAt = null;
+        device.ReleaseInformUrl = null;
+        device.ReleasePreserveAuthkey = false;
+        device.ProvisionPending = false;
+        device.ProvisionAckPending = false;
+        device.LastPushedSystemCfg = null;
+        if (existing is null) db.Devices.Add(device);
     }
 
     /// <summary>

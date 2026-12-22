@@ -121,6 +121,7 @@ public sealed class ProvisionService(
                 PortIntentMapper.ToIntent,
                 StringComparer.OrdinalIgnoreCase),
             PortOverrides = PortIntentMapper.ParseOverrides(device.PortOverridesJson),
+            EtherlightNetworkColors = DeviceIntentMapper.ParseEtherlightColors(device.EtherlightNetworkColorsJson),
             SyslogIp = ControllerHost(),
             SyslogEncryptionKey = device.AuthkeyHex, // scrubbed in fixtures; placeholder
         };
