@@ -91,7 +91,10 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseSecurityHeaders();
-app.UseHttpsRedirection();
+// Devices POST /inform and fetch firmware over plain HTTP and do not follow 307 to HTTPS.
+app.UseWhen(
+    context => !IsDeviceFacingHttpPath(context.Request.Path),
+    branch => branch.UseHttpsRedirection());
 app.UseWebSockets();
 app.UseControllerIdentity();
 
@@ -128,5 +131,11 @@ app.MapSshHardeningEndpoints();
 app.MapSshTerminalEndpoints();
 
 app.Run();
+
+static bool IsDeviceFacingHttpPath(PathString path) =>
+    path.StartsWithSegments("/inform", StringComparison.OrdinalIgnoreCase)
+    || path.StartsWithSegments("/status", StringComparison.OrdinalIgnoreCase)
+    || path.StartsWithSegments("/ident", StringComparison.OrdinalIgnoreCase)
+    || path.StartsWithSegments("/dl", StringComparison.OrdinalIgnoreCase);
 
 public partial class Program;
