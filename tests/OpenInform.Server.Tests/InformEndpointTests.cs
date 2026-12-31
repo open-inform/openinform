@@ -11,7 +11,7 @@ namespace OpenInform.Server.Tests;
 /// <summary>
 /// POST /inform end to end against the real server pipeline
 /// (docs/protocol/ chapters 03-05): unknown-device 404 + pending row, the
-/// full Adopt flow, protocol-error statuses, and the Snappy stub mapping.
+/// full Adopt flow, protocol-error statuses, and Snappy-compressed informs.
 /// Distinct MACs per test: the class shares one factory and database.
 /// </summary>
 public class InformEndpointTests(OpenInformServerFactory factory) : IClassFixture<OpenInformServerFactory>
@@ -123,22 +123,62 @@ public class InformEndpointTests(OpenInformServerFactory factory) : IClassFixtur
     }
 
     [Fact]
-    public async Task SnappyCompressedInform_Returns503()
+    public async Task SnappyCompressedInform_CompletesAdoptionAndReturns200()
     {
         using var client = factory.CreateClient();
-        // CBC decrypts anything, so the pipeline reaches the Snappy stub,
-        // which throws NotSupportedException -> 503 "controller busy".
+        const string mac = "245a4c1000d6";
+        var snappy = new SnappyInformCompression();
+
+        static InformEnvelope Envelope(string macHex, byte[] compressed, string authKey)
+        {
+            var iv = System.Security.Cryptography.RandomNumberGenerator.GetBytes(InformEnvelope.IvLength);
+            return new InformEnvelope
+            {
+                HwAddr = Convert.FromHexString(macHex),
+                Iv = iv,
+                Flags = InformFlags.Encrypted | InformFlags.CompressedSnappy,
+                Payload = InformCrypto.EncryptCbc(InformCrypto.ParseAuthKey(authKey), iv, compressed),
+            };
+        }
+
+        var pending = await client.PostAsync("/inform", InformFixtures.InformContent(
+            Envelope(mac, snappy.Compress(Encoding.UTF8.GetBytes("""{"cfgversion":"dddddddddddddddd"}""")), InformCrypto.DefaultAuthKey).Serialize()));
+        Assert.Equal(HttpStatusCode.NotFound, pending.StatusCode);
+
+        var adopt = await client.PostAsync("/api/devices/24:5a:4c:10:00:d6/adopt", content: null);
+        Assert.Equal(HttpStatusCode.Accepted, adopt.StatusCode);
+
+        var setparam = await client.PostAsync("/inform", InformFixtures.InformContent(
+            Envelope(mac, snappy.Compress(Encoding.UTF8.GetBytes("""{"cfgversion":"dddddddddddddddd"}""")), InformCrypto.DefaultAuthKey).Serialize()));
+        Assert.Equal(HttpStatusCode.OK, setparam.StatusCode);
+        Assert.Equal(InformFlags.Encrypted, InformEnvelope.Parse(await setparam.Content.ReadAsByteArrayAsync()).Flags);
+        using var setparamJson = await InformFixtures.DecryptResponseAsync(setparam, InformCrypto.DefaultAuthKey);
+        var mgmtCfg = InformFixtures.ParseMgmtCfg(setparamJson.RootElement.GetProperty("mgmt_cfg").GetString()!);
+        string newKey = mgmtCfg["authkey"];
+
+        var adopted = await client.PostAsync("/inform", InformFixtures.InformContent(
+            Envelope(mac, snappy.Compress(Encoding.UTF8.GetBytes($$"""{"cfgversion":"{{mgmtCfg["cfgversion"]}}"}""")), newKey).Serialize()));
+        Assert.Equal(HttpStatusCode.OK, adopted.StatusCode);
+        using var noop = await InformFixtures.DecryptResponseAsync(adopted, newKey);
+        Assert.Equal("noop", noop.RootElement.GetProperty("_type").GetString());
+        Assert.NotNull(await FindDeviceAsync(mac));
+    }
+
+    [Fact]
+    public async Task SnappyCompressedInform_BadBlock_Returns400()
+    {
+        using var client = factory.CreateClient();
         var envelope = new InformEnvelope
         {
-            HwAddr = Convert.FromHexString("245a4c1000d6"),
+            HwAddr = Convert.FromHexString("245a4c1000d7"),
             Iv = System.Security.Cryptography.RandomNumberGenerator.GetBytes(InformEnvelope.IvLength),
             Flags = InformFlags.Encrypted | InformFlags.CompressedSnappy,
         };
-        envelope.Payload = InformCrypto.EncryptCbc(InformCrypto.DefaultKeyBytes, envelope.Iv,
-            System.Security.Cryptography.RandomNumberGenerator.GetBytes(64));
+        envelope.Payload = InformCrypto.EncryptCbc(
+            InformCrypto.DefaultKeyBytes, envelope.Iv, [0xff, 0xff, 0xff, 0x0f, 0x00]);
 
         var response = await client.PostAsync("/inform", InformFixtures.InformContent(envelope.Serialize()));
 
-        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 }

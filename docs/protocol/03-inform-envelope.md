@@ -2,7 +2,8 @@
 
 Every management exchange between device and controller is an HTTP POST to
 `/inform` whose body is a fixed 40-byte binary header followed by a payload
-that is AES-encrypted and zlib-compressed. Responses use the same envelope.
+that is AES-encrypted and compressed with zlib or Snappy. Responses use the
+same envelope.
 
 ## Header layout (all integers big-endian)
 
@@ -27,20 +28,23 @@ matter (see [04-encryption.md](04-encryption.md)).
 |------|---------|
 | 0x0001 | payload is AES-encrypted |
 | 0x0002 | payload is zlib-compressed |
+| 0x0004 | payload is Snappy block-compressed (`org.xerial.snappy.Snappy` format) |
 | 0x0008 | AES-GCM (only with 0x0001; otherwise AES-CBC) |
 
-Flag values captured from real devices: `0x0003` (CBC + zlib) and `0x000B`
-(GCM + zlib). ESP32-based switches alternate between the two from one
-inform to the next. Other bits were not seen; this project rejects informs
-that set them.
+Flag values captured from real devices include `0x0003` (CBC + zlib) and
+`0x000B` (GCM + zlib), and switch firmware `7.6.x` also compresses inform
+payloads with Snappy (setting `0x0004` alongside the encryption flags). ESP32-based switches
+alternate encryption modes from one inform to the next. Zlib and Snappy
+flags are mutually exclusive; setting both is rejected with HTTP 400.
 
 ## Payload processing
 
 1. Decrypt with the selected authkey and the header IV.
-2. Inflate (zlib).
+2. Decompress: zlib inflate for `0x0002` or Snappy block decompression for
+   `0x0004` (via Snappier, wire-compatible with xerial `Snappy.uncompress`).
 3. Parse the result as JSON.
 
-This project caps the inflated size at 10 MB for informs that used the
+This project caps the decompressed size at 10 MB for informs that used the
 default key, so an unadopted device cannot exhaust memory.
 
 The inform payload is an extensible JSON object. The fields the state
