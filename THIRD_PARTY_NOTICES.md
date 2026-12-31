@@ -11,6 +11,7 @@ Every archive contains this inventory, the OpenInform `LICENSE` and `NOTICE`, an
 | Microsoft.AspNetCore.OpenApi | 10.0.15 | MIT | `licenses/aspnetcore-10.0.15.LICENSE.txt`, `licenses/aspnetcore-10.0.15.THIRD-PARTY-NOTICES.txt` |
 | Microsoft.OpenApi | 2.13.0 | MIT | `licenses/Microsoft.OpenApi-2.13.0.LICENSE` |
 | BouncyCastle.Cryptography | 2.6.2 | MIT | `licenses/BouncyCastle.Cryptography-2.6.2.LICENSE.md` |
+| Snappier | 1.3.3 | BSD-3-Clause | `licenses/Snappier-1.3.3.LICENSE` |
 | Microsoft.EntityFrameworkCore, .Abstractions, .Analyzers, .Relational, .Sqlite, .Sqlite.Core, and Microsoft.Data.Sqlite.Core | 9.0.23 | MIT | `licenses/efcore-9.0.23.LICENSE.txt` |
 | Microsoft.Extensions.DependencyModel | 9.0.23 | MIT | `licenses/dotnet-runtime-9.0.23.LICENSE.TXT` |
 | Pomelo.EntityFrameworkCore.MySql | 9.0.0 | MIT | `licenses/Pomelo.EntityFrameworkCore.MySql-9.0.0.LICENSE` |

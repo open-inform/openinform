@@ -40,15 +40,6 @@ public static class DeviceEndpoints
             logger.LogWarning("Inform rejected with {Status}: {Message}", ex.HttpStatus, ex.Message);
             return Results.StatusCode(ex.HttpStatus);
         }
-        catch (NotSupportedException ex)
-        {
-            // Snappy-compressed inform: Core's SnappyInformCompression is a
-            // stub until the capture campaign shows whether real Snappy is
-            // needed. Answer "controller busy" so the device backs off and
-            // retries instead of erroring.
-            logger.LogWarning(ex, "Snappy-compressed inform received but Snappy is not implemented; answering 503");
-            return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
-        }
 
         return result.Body is null
             ? Results.StatusCode(result.HttpStatus)

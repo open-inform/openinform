@@ -19,7 +19,7 @@ public static class InformPayloadCodec
     /// </param>
     /// <param name="aesGcmOnly">Per-device GCM-only enforcement bit.</param>
     /// <param name="zlib">Zlib codec; defaults to <see cref="ZlibInformCompression"/>.</param>
-    /// <param name="snappy">Snappy codec; defaults to the stub.</param>
+    /// <param name="snappy">Snappy codec; defaults to <see cref="SnappyInformCompression"/>.</param>
     /// <returns>The decoded JSON payload, and whether the default authkey was used.</returns>
     public static byte[] Decode(
         InformEnvelope envelope,

@@ -1,22 +1,37 @@
+using Snappier;
+
 namespace OpenInform.Core.Inform;
 
 /// <summary>
-/// Snappy compression (flag bit 2). Stub only: a later pass will back this
-/// with the Snappier package (org.xerial.snappy.Snappy compatible framing).
+/// Snappy block compression (flag bit 2), compatible with
+/// org.xerial.snappy.Snappy.compress / uncompress used by switch firmware.
 /// </summary>
 public sealed class SnappyInformCompression : IInformCompression
 {
     public InformFlags Flag => InformFlags.CompressedSnappy;
 
-    public byte[] Compress(ReadOnlySpan<byte> data)
-    {
-        throw new NotSupportedException(
-            "Snappy compression is not implemented yet; the Snappier package will be added in a later pass.");
-    }
+    public byte[] Compress(ReadOnlySpan<byte> data) => Snappy.CompressToArray(data);
 
     public byte[] Decompress(ReadOnlySpan<byte> data, bool defaultAuthKeyUsed)
     {
-        throw new NotSupportedException(
-            "Snappy decompression is not implemented yet; the Snappier package will be added in a later pass.");
+        try
+        {
+            int uncompressedLength = Snappy.GetUncompressedLength(data);
+            if (defaultAuthKeyUsed && uncompressedLength > InformEnvelope.MaxInformSize)
+            {
+                throw new InformProtocolException(
+                    "decompress failed: uncompressed size exceeds limit for default authkey");
+            }
+
+            var options = new SnappyDecompressionOptions
+            {
+                MaxUncompressedLength = defaultAuthKeyUsed ? InformEnvelope.MaxInformSize : null,
+            };
+            return Snappy.DecompressToArray(data, options);
+        }
+        catch (InvalidDataException ex)
+        {
+            throw new InformProtocolException($"decompress failed: {ex.Message}");
+        }
     }
 }

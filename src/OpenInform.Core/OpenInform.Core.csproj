@@ -12,6 +12,7 @@
     <!-- 16-byte GCM nonce (the inform header IV): BCL AesGcm takes only
          12-byte nonces; BouncyCastle's GcmBlockCipher takes any size. -->
     <PackageReference Include="BouncyCastle.Cryptography" />
+    <PackageReference Include="Snappier" />
   </ItemGroup>
 
   <ItemGroup>
